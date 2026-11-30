@@ -161,7 +161,7 @@ const confirmMovieBooking = async (payload) =>{
 
 const cancelMovieBooking = async (bookingId) =>{
   try{
-    const res = await axiosInstance.patch(`/user/cancelBooking/${bookingId}`);
+    const res = await axiosInstance.patch(`/user/cancelMovieBooking/${bookingId}`);
     return res.data;
   }
   catch(err){
