@@ -151,18 +151,6 @@ const totalAmount = totalPaise / 100;
 
     })
 
-    // seats.map(async (s) => {
-        
-    //        const tickets = await prisma.tickets.create({
-    //         data: {
-    //               bookingId: booking.id,
-    //               sessionCategoryPriceId: s.sessionCategoryPrice.id,
-    //               unitPrice: s.sessionCategoryPrice.price,
-    //               status: 'CONFIRMED',
-    //               sessionSeatId: s.id
-    //         }
-    //        })
-    // })
 
 
     const claimed = await tx.sessionSeat.updateMany({
@@ -269,9 +257,11 @@ const totalAmount = totalPaise / 100;
 // }
 
 const CANCEL_CUTOFF_MS = 3 * 60 * 60 * 1000;   
-const cancelMovieBookingService = async (bookingId, userId) => {
+const cancelMovieBookingService = async ({bookingId, userId}) => {
   assertFound(bookingId, "Booking Id not found");
   assertFound(userId, "User id not found");
+
+  console.log("Cancel booking called")
 
   const result = await prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findFirst({
@@ -310,7 +300,8 @@ const cancelMovieBookingService = async (bookingId, userId) => {
     }
 
     const ticketIds = active.map((t) => t.id);
-    const sessionSeatIds = active.map((t) => t.sessionSeatId).filter(Boolean);
+    const sessionSeatIds = active.map((t) => t.sessionSeatId);
+    console.log("sessionSeats to cancel", sessionSeatIds)
 
     const percent = policy.refundAllowed ? Number(policy.refundPercentage ?? 0) : 0;
     const paise = active.reduce((sum, t) => sum + Math.round(Number(t.unitPrice) * 100), 0);
@@ -347,16 +338,15 @@ const cancelMovieBookingService = async (bookingId, userId) => {
     return {
       cancellationId: cancellation.id,
       cancelledCount: active.length,
-      refundAmount,
-      refundRef: cancellation.refundRef,           // null until the gateway refund exists
+      refundAmount,      
       refundStatus: cancellation.status,
-      paymentRef: booking.paymentRef,
     };
   });
 
   const { paymentRef, ...response } = result;
-  return response;                                 // not { claimed }: the page reads refundAmount, refundRef, refundStatus
-};
+  return response;                                
+
+}
 
 
 export {

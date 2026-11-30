@@ -65,7 +65,7 @@ useEffect(()=>{
   }
   getVenue()
 
-},[])
+},[props.id, props.eventId])
 
 useEffect(()=>{
   console.log("create event called")

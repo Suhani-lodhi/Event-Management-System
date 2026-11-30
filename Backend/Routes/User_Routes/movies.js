@@ -7,6 +7,6 @@ router.get('/session/:sessionId/seatMap', seatMap);
 router.post('/session/getMovieTicketSummary', getMovieSummary);
 router.post('/session/payForMovieSeats', payForMovieSeats);
 router.post('/session/ConfirmMovieBooking', confirmMovieBooking)
-router.patch('/cancelBooking/:bookingId', cancelMovieBooking);
+router.patch('/cancelMovieBooking/:bookingId', cancelMovieBooking);
 
 export default router;

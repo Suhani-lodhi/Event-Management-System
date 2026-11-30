@@ -152,9 +152,8 @@ export default function MyTickets() {
   async function handleMovieCancellation() {
     setCancelling(true);
     try {
-      const data = await cancelMovieBooking(id); // id = the booking id from the route
-      toast.success("Booking cancelled successfully");
-      // reuses the refund dialog; its OK button sends the user to My Bookings
+      const data = await cancelMovieBooking(id); 
+      toast.success("Movie booking cancelled successfully");
       setRefundInfo({
         refundRef: data.refundRef,
         refundStatus: data.refundStatus,
@@ -168,7 +167,6 @@ export default function MyTickets() {
     }
   }
 
-  // ---------- derived values ----------
   const venue = subVenue?.venue;
   const address1 = venue ? [venue.addressLine1, venue.city].filter(Boolean).join(", ") : "";
   const address2 = venue ? [venue.state, venue.country, venue.pincode].filter(Boolean).join(", ") : "";

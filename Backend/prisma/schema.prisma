@@ -206,7 +206,7 @@ model Event {
   @@index([status, activeAt])
 }
 
-model Session {
+model Session {CONFIRMED
   id                    String                 @id @default(uuid()) @db.Uuid
   eventId               String                 @db.Uuid
   subVenueId            String                 @db.Uuid
