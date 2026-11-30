@@ -3,10 +3,8 @@ import prisma from "../index.js";
 export const updateEventAndSessionStatuses = async () => {
   const now = new Date();
 
-
   try {
     const result = await prisma.$transaction([
-
       prisma.event.updateMany({
         where: {
           status: "PUBLISHED",
@@ -19,9 +17,6 @@ export const updateEventAndSessionStatuses = async () => {
         },
       }),
 
-
-
-    
       prisma.session.updateMany({
         where: {
           status: {
@@ -36,7 +31,6 @@ export const updateEventAndSessionStatuses = async () => {
           registrationStatus: "CLOSED",
         },
       }),
-
 
       prisma.session.updateMany({
         where: {
@@ -74,8 +68,6 @@ export const updateEventAndSessionStatuses = async () => {
         },
       }),
 
-
-
       prisma.session.updateMany({
         where: {
           registrationStatus: {
@@ -89,7 +81,6 @@ export const updateEventAndSessionStatuses = async () => {
           registrationStatus: "CLOSED",
         },
       }),
-
 
       prisma.event.updateMany({
         where: {
@@ -110,19 +101,37 @@ export const updateEventAndSessionStatuses = async () => {
 
       prisma.sessionSeat.updateMany({
         where: {
-          status: 'LOCKED',
-          lockedUntil: {lt: now},
-          bookingId: null
+          status: "LOCKED",
+          lockedUntil: { lt: now },
+          bookingId: null,
         },
         data: {
           lockedUntil: null,
-          status: 'AVAILABLE',
-          bookingId: null
-        }
-      })
+          status: "AVAILABLE",
+          bookingId: null,
+        },
+      }),
+
+      prisma.session.updateMany({
+        where: {
+          status: { in: ["PUBLISHED", "ACTIVE"] },
+          event: { status: { in: ["PUBLISHED", "ACTIVE"] } },
+          registrationStatus: { in: ["SCHEDULED", "CLOSED"] },
+          regStartdateTime: { lte: now },
+          regEndDateTime: { gt: now },
+          endDateTime: { gt: now },
+        },
+        data: { registrationStatus: "OPEN" },
+      }),
+
+      prisma.session.updateMany({
+        where: {
+          registrationStatus: "OPEN",
+          regStartdateTime: { gt: now },
+        },
+        data: { registrationStatus: "SCHEDULED" },
+      }),
     ]);
-
-
 
     console.log("Event and session statuses updated:", {
       activatedEvents: result[0].count,
@@ -131,8 +140,9 @@ export const updateEventAndSessionStatuses = async () => {
       openedRegistrations: result[3].count,
       closedRegistrations: result[4].count,
       closedEvents: result[5].count,
+      reopenedRegistrations: result[7].count,
+      rescheduledRegistrations: result[8].count,
     });
-
 
     return result;
   } catch (error) {
