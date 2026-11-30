@@ -6,6 +6,7 @@ import {
   getBookingsByUserIdService,
   cancelBookingService,
   getTicketsService,
+  createPaymentOrderService,
 } from "../../Sevices/User_Services/booking.service.js";
 
 const getBookingSummary = async (req, res) => {
@@ -49,8 +50,6 @@ const cancelBooking = async (req, res) => {
   }
 };
 
-
-
 const getTickets = async (req, res) => {
   try {
     const data = await getTicketsService(req.user?.id, req.params.id);
@@ -60,6 +59,15 @@ const getTickets = async (req, res) => {
   }
 };
 
+const createPaymentOrder = async (req, res) => {
+  try {
+    const data = await createPaymentOrderService(req.user.id, req.body);
+    res.status(StatusCodes.CREATED).json(data);
+  } catch (err) {
+    console.error("createPaymentOrder failed:", err);
+    sendMessageError(res, err, "Could not create payment order");
+  }
+};
 
 export {
   getBookingSummary,
@@ -67,4 +75,5 @@ export {
   getTickets,
   getBookingsByUserId,
   cancelBooking,
+  createPaymentOrder,
 };

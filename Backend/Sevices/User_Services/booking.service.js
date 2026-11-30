@@ -1,11 +1,17 @@
 import { StatusCodes } from "http-status-codes";
 import prisma from "../../index.js";
-import QRCode from "qrcode"
+import QRCode from "qrcode";
 import { ServiceError, assertFound } from "../../utils/serviceError.js";
 import {
   sendBookingEmail,
   sendCancellationEmail,
 } from "../../utils/bookingEmail.js";
+import { razorpay, verifySignature } from "../../utils/razorpay.js";
+import {
+  initiateRefund,
+  publicRefundStatus,
+  NO_PAYMENT_MSG,
+} from "./refund.service.js";
 import { parseSettings } from "../Organizer_Services/event.service.js";
 
 const MAX_PER_CATEGORY = 10;
@@ -16,13 +22,11 @@ export const bad = (msg) => new ServiceError(msg, StatusCodes.BAD_REQUEST);
 
 const byId = (a, b) => String(a).localeCompare(String(b));
 
-
 const parseItems = (items) => {
   if (!Array.isArray(items) || items.length === 0) {
     throw bad("Select at least one ticket");
   }
 
-  
   const merged = new Map();
   for (const it of items) {
     const id = it?.sessionCategoryPriceId;
@@ -33,7 +37,6 @@ const parseItems = (items) => {
     merged.set(id, (merged.get(id) || 0) + qty);
   }
 
-  
   const lines = [...merged.entries()]
     .map(([sessionCategoryPriceId, quantity]) => ({
       sessionCategoryPriceId,
@@ -53,16 +56,14 @@ const parseItems = (items) => {
   return { lines, totalCount };
 };
 
-
 const buildOrder = async (db, sessionId, items) => {
   const { lines, totalCount } = parseItems(items);
 
   const session = await db.session.findUnique({ where: { id: sessionId } });
   assertFound(session, "Session not found");
 
-  
   const now = new Date();
-  if (now < session.regStartDateTime || now > session.regEndDateTime) {
+  if (now < session.regStartdateTime || now > session.regEndDateTime) {
     throw bad("Registration is not open for this session");
   }
 
@@ -105,7 +106,6 @@ const buildOrder = async (db, sessionId, items) => {
   return { orderLines, totalCount, totalAmount };
 };
 
-
 const SESSION_SELECT = {
   id: true,
   startDateTime: true,
@@ -129,8 +129,6 @@ const SESSION_SELECT = {
   },
 };
 
-
-
 export const getBookingSummaryService = async ({ sessionId, items } = {}) => {
   console.log("getBookingSummaryService", sessionId)
   if (!sessionId) throw bad("sessionId is required");
@@ -151,70 +149,6 @@ export const getBookingSummaryService = async ({ sessionId, items } = {}) => {
   };
 };
 
-
-
-export const payForBookingService = async (userId, { sessionId, items } = {}) => {
-  if (!sessionId) throw bad("sessionId is required");
-
- 
-  const result = await prisma.$transaction(async (tx) => {
-    const order = await buildOrder(tx, sessionId, items);
-
-   
-    for (const line of order.orderLines) {
-      const r = await tx.sessionCategoryPrice.updateMany({
-        where: {
-          id: line.sessionCategoryPriceId,
-          sessionId,
-          seatsForSale: { gte: line.quantity },
-        },
-        data: { seatsForSale: { decrement: line.quantity } },
-      });
-      if (r.count === 0) {
-        throw conflict(`Tickets in "${line.alias}" just sold out`);
-      }
-    }
-
-    
-    const ticketData = [];
-    for (const line of order.orderLines) {
-      for (let i = 0; i < line.quantity; i++) {
-        ticketData.push({
-          sessionCategoryPriceId: line.sessionCategoryPriceId,
-          unitPrice: line.unitPrice,
-          status: "CONFIRMED",
-        });
-      }
-    }
-
-    const booking = await tx.booking.create({
-      data: {
-        userId,
-        sessionId,
-        status: "CONFIRMED",
-        totalAmount: order.totalAmount,
-        totalCount: order.totalCount,
-        ticket: { create: ticketData },
-      },
-      select: { id: true,},
-    });
-
-    return {
-      bookingId: booking.id,
-      orderLines: order.orderLines,
-      totalCount: order.totalCount,
-      totalAmount: order.totalAmount,
-    };
-  });
-
-  sendBookingEmail(result).catch((e) =>
-    console.error("booking email failed:", e),
-  );
-
-  return { message: "Booking confirmed", bookingId: result.bookingId };
-};
-
-
 export const getBookingsByUserIdService = async (userId) => {
   if (!userId) {
     throw new ServiceError("Not authenticated", StatusCodes.UNAUTHORIZED);
@@ -229,6 +163,17 @@ export const getBookingsByUserIdService = async (userId) => {
       totalAmount: true,
       totalCount: true,
       createdAt: true,
+      cancellation: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          ticketCount: true,
+          refundAmount: true,
+          refundRef: true,
+          status: true,
+          createdAt: true,
+        },
+      },
       session: {
         select: {
           ...SESSION_SELECT,
@@ -238,7 +183,6 @@ export const getBookingsByUserIdService = async (userId) => {
     },
   });
 
-  
   return {
     bookings: bookings.map((b) => ({
       id: b.id,
@@ -246,6 +190,14 @@ export const getBookingsByUserIdService = async (userId) => {
       totalAmount: Number(b.totalAmount),
       totalCount: b.totalCount,
       bookedOn: b.createdAt,
+      cancellations: b.cancellation.map((c) => ({
+        id: c.id,
+        ticketCount: c.ticketCount,
+        refundAmount: Number(c.refundAmount),
+        refundRef: c.refundRef, // Razorpay refund id, e.g. rfnd_Abc123
+        refundStatus: publicRefundStatus(c.status, c.refundRef), // PENDING | PROCESSED | FAILED | NOT_APPLICABLE
+        cancelledOn: c.createdAt,
+      })),
       event: b.session.event,
       session: {
         id: b.session.id,
@@ -257,10 +209,9 @@ export const getBookingsByUserIdService = async (userId) => {
   };
 };
 
-
 const summariseCancelledTickets = (tickets, settings) => {
-  const perCategory = new Map(); 
-  const cancelledLines = new Map(); 
+  const perCategory = new Map();
+  const cancelledLines = new Map();
   let refundAmount = tickets[0].unitPrice.mul(0);
 
   for (const t of tickets) {
@@ -269,7 +220,6 @@ const summariseCancelledTickets = (tickets, settings) => {
       (perCategory.get(t.sessionCategoryPriceId) || 0) + 1,
     );
     refundAmount = refundAmount.add(t.unitPrice);
-    
 
     const line = cancelledLines.get(t.sessionCategoryPriceId) || {
       alias: t.sessionCategoryPrice.alias,
@@ -282,13 +232,17 @@ const summariseCancelledTickets = (tickets, settings) => {
     cancelledLines.set(t.sessionCategoryPriceId, line);
   }
 
+  // refund only the percentage the organizer set for this event
+  // (if the setting is missing, refund 100%)
+  const raw = settings?.booking?.refundPercentage;
+  const percent =
+    raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
+  const refundPercent = Number.isFinite(percent)
+    ? Math.min(100, Math.max(0, percent))
+    : 100;
+  refundAmount = refundAmount.mul(refundPercent).div(100).toDecimalPlaces(2);
 
-  let refundPercent = Number(settings.booking.refundPercentage);
-
-  refundAmount = (refundPercent/100) * refundAmount;
-  const totalTicketCancelled = tickets.length;
-
-  return { perCategory, cancelledLines, refundAmount, totalTicketCancelled};
+  return { perCategory, cancelledLines, refundAmount };
 };
 
 export const cancelBookingService = async (userId, bookingId, ticketIds) => {
@@ -306,10 +260,7 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
   const result = await prisma.$transaction(async (tx) => {
     const booking = await tx.booking.findFirst({
       where: { id: bookingId, userId },
-      include: { session: {include: 
-        { event: true }
-      }
-       },
+      include: { session: { include: { event: true } } },
     });
     assertFound(booking, "Booking not found");
 
@@ -347,9 +298,37 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
       );
     }
 
+    const { perCategory, cancelledLines, refundAmount } =
+      summariseCancelledTickets(
+        tickets,
+        parseSettings(booking.session.event.settings),
+      );
+
+    // the payment this booking was made with (none for bookings made before Razorpay)
+    const payment = await tx.paymentOrder.findFirst({
+      where: { bookingId, status: "PAID" },
+      select: { paymentId: true, amount: true },
+    });
+    if (payment && Math.round(Number(refundAmount) * 100) > payment.amount) {
+      throw conflict("Refund amount is more than the amount paid");
+    }
+
+    // one Cancellation row per cancel click; it also holds the refund id later
+    const cancellation = await tx.cancellation.create({
+      data: {
+        bookingId,
+        userId,
+        ticketCount: tickets.length,
+        refundAmount,
+        status: "PENDING",
+        ...(payment?.paymentId ? {} : { refundError: NO_PAYMENT_MSG }),
+      },
+      select: { id: true },
+    });
+
     const claimed = await tx.tickets.updateMany({
       where: { id: { in: tickets.map((t) => t.id) }, status: "CONFIRMED" },
-      data: { status: "CANCELLED" },
+      data: { status: "CANCELLED", cancellationId: cancellation.id },
     });
     if (claimed.count !== tickets.length) {
       throw conflict(
@@ -357,24 +336,7 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
       );
     }
 
-    const { perCategory, cancelledLines, refundAmount, totalTicketCancelled } =
-      summariseCancelledTickets(tickets, booking.session.event.settings);
-
-    console.log("cancelled details",cancelledLines, refundAmount, perCategory, totalTicketCancelled);
-
-    const cancellationData = {
-      bookingId,
-      userId,
-      refundAmount,
-      ticketCount: totalTicketCancelled
-    }
-
-    const cancelledBooking = await prisma.cancellation.create({data: cancellationData});
-
-    if(!cancelledBooking){
-      throw conflict("Cannot cancel tickets now. Try after some time")
-    }
-
+    // give the seats back, always in the same order
     const categoryIds = [...perCategory.keys()].sort(byId);
     for (const categoryId of categoryIds) {
       await tx.sessionCategoryPrice.update({
@@ -394,6 +356,7 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
     });
 
     return {
+      cancellationId: cancellation.id,
       cancelledCount: tickets.length,
       refundAmount: Number(refundAmount),
       bookingCancelled: remaining === 0,
@@ -403,9 +366,15 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
     };
   });
 
-  sendCancellationEmail(bookingId, result).catch((e) =>
-    console.error("cancellation email failed:", e),
-  );
+  // The cancellation is saved. Now ask Razorpay for the money back.
+  // (Never call an outside service inside a database transaction.)
+  const refund = await initiateRefund(result.cancellationId);
+
+  sendCancellationEmail(bookingId, {
+    ...result,
+    refundRef: refund.refundRef,
+    refundStatus: refund.status,
+  }).catch((e) => console.error("cancellation email failed:", e));
 
   return {
     message: result.bookingCancelled
@@ -413,12 +382,12 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
       : "Selected tickets cancelled",
     cancelledCount: result.cancelledCount,
     refundAmount: result.refundAmount,
+    refundRef: refund.refundRef, // show this to the user
+    refundStatus: refund.status, // PENDING | PROCESSED | FAILED
     bookingStatus: result.bookingStatus,
     bookingCancelled: result.bookingStatus === "CANCELLED",
   };
 };
-
-
 
 const groupTicketsByCategory = (tickets) => {
   const grouped = new Map();
@@ -447,31 +416,42 @@ const groupTicketsByCategory = (tickets) => {
   return [...grouped.values()];
 };
 
-export const getRefundSummary = async (bookingId) =>{
-   const cancellation = await prisma.cancellation.findMany({
-    where : {bookingId : bookingId}
-   });
+// "2 x VIP" style summary of the tickets cancelled in one cancellation
+const groupCancelledTickets = (tickets = []) => {
+  const grouped = new Map();
+  for (const t of tickets) {
+    const alias = t.sessionCategoryPrice.alias;
+    const unitPrice = Number(t.unitPrice);
+    const key = `${alias}|${unitPrice}`;
+    const line = grouped.get(key) || {
+      alias,
+      unitPrice,
+      quantity: 0,
+      subtotal: 0,
+    };
+    line.quantity += 1;
+    line.subtotal += unitPrice;
+    grouped.set(key, line);
+  }
+  return [...grouped.values()];
+};
 
-   if(!cancellation){
-     throw bad("no cancellation in this booking")
-   }
+// total refund and number of cancelled tickets across all cancellations of a booking
+const sumRefunds = (cancellations = []) =>
+  cancellations.reduce(
+    (acc, c) => ({
+      refundAmount: acc.refundAmount + Number(c.refundAmount),
+      cancelledTickets: acc.cancelledTickets + c.ticketCount,
+    }),
+    { refundAmount: 0, cancelledTickets: 0 },
+  );
 
-   console.log("bookingId: ", bookingId)
-   console.log("bookingId:", JSON.stringify(bookingId), typeof bookingId);
-   console.log(cancellation);
-   
-  const refundSummary = cancellation.reduce(
-  (acc, c) => ({
-    refundAmount: acc.refundAmount + Number(c.refundAmount),
-    cancelledTickets: acc.cancelledTickets + c.ticketCount,
-  }),
-  { refundAmount: 0, cancelledTickets: 0 }
-);
-
-console.log(refundSummary);
-
-return refundSummary;
-}
+export const getRefundSummary = async (bookingId) => {
+  const cancellations = await prisma.cancellation.findMany({
+    where: { bookingId },
+  });
+  return sumRefunds(cancellations);
+};
 
 export const getTicketsService = async (userId, bookingId) => {
   if (!userId) {
@@ -480,13 +460,30 @@ export const getTicketsService = async (userId, bookingId) => {
   if (!bookingId) throw bad("Invalid booking id");
 
   const booking = await prisma.booking.findFirst({
-    where: { id: bookingId, userId }, 
+    where: { id: bookingId, userId }, // owner check built in
     select: {
       id: true,
       status: true,
       totalAmount: true,
       totalCount: true,
       createdAt: true,
+      cancellation: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          ticketCount: true,
+          refundAmount: true,
+          refundRef: true,
+          status: true,
+          createdAt: true,
+          tickets: {
+            select: {
+              unitPrice: true,
+              sessionCategoryPrice: { select: { alias: true } },
+            },
+          },
+        },
+      },
       session: {
         select: {
           ...SESSION_SELECT,
@@ -519,12 +516,10 @@ export const getTicketsService = async (userId, bookingId) => {
       },
     },
   });
-
-  console.log("event setting at booking page", booking.session.event.settings)
   assertFound(booking, "Booking not found");
-  const bookingQrCode = await QRCode.toDataURL(`http://localhost:5173/organizer/attendance/${booking.id}`);
-
-  const refundSummary =  await getRefundSummary(bookingId);
+  const bookingQrCode = await QRCode.toDataURL(
+    `http://localhost:5173/organizer/attendance/${booking.id}`,
+  );
 
   return {
     booking: {
@@ -533,7 +528,7 @@ export const getTicketsService = async (userId, bookingId) => {
       totalAmount: Number(booking.totalAmount),
       totalCount: booking.totalCount,
       bookedOn: booking.createdAt,
-      bookingQrCode: bookingQrCode
+      bookingQrCode: bookingQrCode,
     },
     event: booking.session.event,
     eventSettings: parseSettings(booking.session.event.settings),
@@ -541,7 +536,9 @@ export const getTicketsService = async (userId, bookingId) => {
       id: booking.session.id,
       startDateTime: booking.session.startDateTime,
       endDateTime: booking.session.endDateTime,
-      canCancel : booking.session.startDateTime - Date.now() > 3*60*60*100,
+      // 3 hours in milliseconds (was 3 * 60 * 60 * 100, which is only 18 minutes)
+      canCancel:
+        booking.session.startDateTime - Date.now() > 3 * 60 * 60 * 1000,
     },
     subVenue: booking.session.subVenue,
     tickets: booking.ticket.map((t) => ({
@@ -554,7 +551,182 @@ export const getTicketsService = async (userId, bookingId) => {
       sessionCategoryPriceId: t.sessionCategoryPrice.id,
     })),
     ticketSummary: groupTicketsByCategory(booking.ticket),
-    refundSummary
-    
+    refundSummary: sumRefunds(booking.cancellation),
+    cancellations: booking.cancellation.map((c) => ({
+      id: c.id,
+      items: groupCancelledTickets(c.tickets),
+      ticketCount: c.ticketCount,
+      refundAmount: Number(c.refundAmount),
+      refundRef: c.refundRef,
+      refundStatus: publicRefundStatus(c.status, c.refundRef),
+      cancelledOn: c.createdAt,
+    })),
   };
+};
+
+export const createPaymentOrderService = async (
+  userId,
+  { sessionId, items } = {},
+) => {
+  const summary = await getBookingSummaryService({ sessionId, items }); // price from DB
+  const amount = Math.round(summary.totalAmount * 100); // paise
+
+  const order = await razorpay.orders.create({
+    amount,
+    currency: "INR",
+    receipt: `bk_${Date.now()}`,
+  });
+
+  await prisma.paymentOrder.create({
+    data: { orderId: order.id, userId, sessionId, items, amount },
+  });
+
+  return {
+    orderId: order.id,
+    amount: order.amount,
+    currency: order.currency,
+    keyId: process.env.RAZORPAY_KEY_ID,
+  };
+};
+
+// Creates the booking, reduces seats and creates tickets.
+// Must be called inside a transaction: pass the transaction client as `tx`.
+const bookTickets = async (tx, { userId, sessionId, items }) => {
+  const order = await buildOrder(tx, sessionId, items);
+
+  for (const line of order.orderLines) {
+    const r = await tx.sessionCategoryPrice.updateMany({
+      where: {
+        id: line.sessionCategoryPriceId,
+        sessionId,
+        seatsForSale: { gte: line.quantity },
+      },
+      data: { seatsForSale: { decrement: line.quantity } },
+    });
+    if (r.count === 0) {
+      throw conflict(`Tickets in "${line.alias}" just sold out`);
+    }
+  }
+
+  const ticketData = [];
+  for (const line of order.orderLines) {
+    for (let i = 0; i < line.quantity; i++) {
+      ticketData.push({
+        sessionCategoryPriceId: line.sessionCategoryPriceId,
+        unitPrice: line.unitPrice,
+        status: "CONFIRMED",
+      });
+    }
+  }
+
+  const booking = await tx.booking.create({
+    data: {
+      userId,
+      sessionId,
+      status: "CONFIRMED",
+      totalAmount: order.totalAmount,
+      totalCount: order.totalCount,
+      ticket: { create: ticketData },
+    },
+    select: { id: true },
+  });
+
+  return {
+    bookingId: booking.id,
+    orderLines: order.orderLines,
+    totalCount: order.totalCount,
+    totalAmount: order.totalAmount,
+  };
+};
+
+export const confirmPayment = async (orderId, paymentId) => {
+  const pending = await prisma.paymentOrder.findUnique({ where: { orderId } });
+  assertFound(pending, "Order not found");
+
+  if (pending.status === "PAID") {
+    return { message: "Booking confirmed", bookingId: pending.bookingId };
+  }
+  if (pending.status === "REFUNDED") {
+    throw conflict("This payment was refunded");
+  }
+
+  let result;
+  try {
+    result = await prisma.$transaction(async (tx) => {
+      // "claim" the order; if someone else already did, count is 0
+      const claimed = await tx.paymentOrder.updateMany({
+        where: { orderId, status: "CREATED" },
+        data: { status: "PAID", paymentId },
+      });
+      if (claimed.count === 0) return null;
+
+      // FIX: bookTickets takes an object as its second argument
+      const booked = await bookTickets(tx, {
+        userId: pending.userId,
+        sessionId: pending.sessionId,
+        items: pending.items,
+      });
+
+      // price changed since the order was created?
+      if (Math.round(Number(booked.totalAmount) * 100) !== pending.amount) {
+        throw conflict("Ticket price changed. Please try again.");
+      }
+
+      await tx.paymentOrder.update({
+        where: { orderId },
+        data: { bookingId: booked.bookingId },
+      });
+      return booked;
+    });
+  } catch (err) {
+    console.error("confirmPayment inner error:", err);
+
+    // sold out / price changed / registration closed etc.: money was taken, so refund it
+    if (err instanceof ServiceError) {
+      try {
+        await razorpay.payments.refund(paymentId, { amount: pending.amount });
+        await prisma.paymentOrder.update({
+          where: { orderId },
+          data: { status: "REFUNDED" },
+        });
+      } catch (refundErr) {
+        // don't hide the real reason; this payment needs a manual refund
+        console.error("REFUND FAILED, refund manually:", paymentId, refundErr);
+      }
+      throw conflict(`${err.message}. Your payment will be refunded.`);
+    }
+    throw err; // real bug (DB down etc.): don't refund blindly
+  }
+
+  // the other request (browser or webhook) booked it first
+  if (!result) {
+    const again = await prisma.paymentOrder.findUnique({ where: { orderId } });
+    return { message: "Booking confirmed", bookingId: again.bookingId };
+  }
+
+  sendBookingEmail(result).catch((e) =>
+    console.error("booking email failed:", e),
+  );
+  return { message: "Booking confirmed", bookingId: result.bookingId };
+};
+
+export const payForBookingService = async (userId, body = {}) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
+
+  const ok = verifySignature({
+    orderId: razorpay_order_id,
+    paymentId: razorpay_payment_id,
+    signature: razorpay_signature,
+  });
+  if (!ok) throw bad("Payment verification failed");
+
+  const pending = await prisma.paymentOrder.findUnique({
+    where: { orderId: razorpay_order_id },
+  });
+  assertFound(pending, "Order not found");
+  if (pending.userId !== userId) {
+    throw new ServiceError("Invalid order", StatusCodes.FORBIDDEN);
+  }
+
+  return confirmPayment(razorpay_order_id, razorpay_payment_id);
 };

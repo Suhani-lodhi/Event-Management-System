@@ -186,87 +186,177 @@ const totalAmount = totalPaise / 100;
 
 }
 
+// const cancelMovieBookingService = async (bookingId, userId) => {
+
+
+//     assertFound(bookingId, "Booking Id not found")
+//     assertFound(userId, "User id not found");
+
+//   const claimed = await prisma.$transaction(async (tx) =>{
+
+//    const booking = await tx.booking.findFirst({
+//       where: { id: bookingId, userId },                        
+//       select: {
+//         id: true,
+//         status: true,
+//         paymentRef: true,
+//         totalAmount: true,
+//         totalCount: true,
+//         session: {
+//           select: { startDateTime: true, event: { select: { settings: true } } },
+//         },
+//         ticket: {
+//           select: { id: true, status: true, unitPrice: true, attended: true, sessionSeatId: true },
+//         },
+//       },
+//     });
+
+//     assertFound(booking, "Booking not found")
+
+//     const now = new Date();
+//     const cancelDate = now + (3 * 60 * 60 * 1000)
+//     if(cancelDate<startDateTime){
+//       throw conflict("The booking cancellation time has been expired");
+//     }
+
+//     const sessionSeatIds =  booking.tickets.map((t) => t.sessionSeatId);
+//     const ticketIds = booking.tickets.map((t) => t.id);
+
+//     const refundedAmount = (booking.session.event.settings.refundPercentage/100) * booking.totalAmount;
+
+//     const cancellation = await tx.cancellation.create({
+//       bookingId: booking.id,
+//       userId,
+//       ticketCount: booking.totalCount,
+//       refundAmount: refundedAmount,
+//     })
+    
+//     if(!cancellation){
+//       throw conflict("Cancellation cannot done");
+//     }
+
+//     await tx.booking.update({
+//       where: {id: bookingId, userId},
+//       data: {
+//         status: 'CANCELLED',
+//         cancellationId: cancellation.id
+//       }
+//     })
+//     await tx.tickets.update({
+//       where: {id: {in: ticketIds}, bookingId},
+//       data: {
+//         status: 'CANCELLED',
+//         cancellationId: cancellation.id
+//       }
+//     })
+//     await tx.sessionSeat.update({
+//       where: {id: {id: sessionSeatIds}},
+//       data: {
+//         status: 'AVAILABLE'
+//       }
+//     })
+
+//     return {
+//       success: "cancelled Successfully",
+//       totalCancelled: cancellation.ticketCount,
+//       refund: refundedAmount
+//     }
+    
+//   })
+
+//   return {claimed}
+
+// }
+
+const CANCEL_CUTOFF_MS = 3 * 60 * 60 * 1000;   
 const cancelMovieBookingService = async (bookingId, userId) => {
+  assertFound(bookingId, "Booking Id not found");
+  assertFound(userId, "User id not found");
 
-
-    assertFound(bookingId, "Booking Id not found")
-    assertFound(userId, "User id not found");
-
-  const claimed = await prisma.$transaction(async (tx) =>{
-
-   const booking = await tx.booking.findFirst({
-      where: { id: bookingId, userId },                        
+  const result = await prisma.$transaction(async (tx) => {
+    const booking = await tx.booking.findFirst({
+      where: { id: bookingId, userId },                     
       select: {
         id: true,
         status: true,
         paymentRef: true,
-        totalAmount: true,
-        totalCount: true,
         session: {
           select: { startDateTime: true, event: { select: { settings: true } } },
         },
-        ticket: {
+        ticket: {                                            
           select: { id: true, status: true, unitPrice: true, attended: true, sessionSeatId: true },
         },
       },
     });
+    assertFound(booking, "Booking not found");
 
-    assertFound(booking, "Booking not found")
-
-    const now = new Date();
-    const cancelDate = now + (3 * 60 * 60 * 1000)
-    if(cancelDate<startDateTime){
-      throw conflict("The booking cancellation time has been expired");
+    if (booking.status !== "CONFIRMED") {
+      throw conflict("This booking can't be cancelled");
     }
 
-    const sessionSeatIds =  booking.tickets.map((t) => t.sessionSeatId);
-    const ticketIds = booking.tickets.map((t) => t.id);
+    const policy = booking.session.event.settings?.booking ?? {};
+    if (!policy.cancellationAllowed) {
+      throw conflict("Cancellation is not allowed for this booking");
+    }
 
-    const refundedAmount = (booking.session.event.settings.refundPercentage/100) * booking.totalAmount;
+    if (Date.now() + CANCEL_CUTOFF_MS > booking.session.startDateTime.getTime()) {
+      throw conflict("The booking cancellation time has expired");
+    }
+
+    const active = booking.ticket.filter((t) => t.status === "CONFIRMED");
+    if (active.length === 0) throw conflict("There are no tickets left to cancel");
+    if (active.some((t) => t.attended)) {
+      throw conflict("Tickets that have already been used can't be cancelled");
+    }
+
+    const ticketIds = active.map((t) => t.id);
+    const sessionSeatIds = active.map((t) => t.sessionSeatId).filter(Boolean);
+
+    const percent = policy.refundAllowed ? Number(policy.refundPercentage ?? 0) : 0;
+    const paise = active.reduce((sum, t) => sum + Math.round(Number(t.unitPrice) * 100), 0);
+    const refundAmount = Math.round((paise * percent) / 100) / 100;
 
     const cancellation = await tx.cancellation.create({
-      bookingId: booking.id,
-      userId,
-      ticketCount: booking.totalCount,
-      refundAmount: refundedAmount,
-    })
-    
-    if(!cancellation){
-      throw conflict("Cancellation cannot done");
+      data: {
+        bookingId: booking.id,
+        userId,
+        ticketCount: active.length,
+        refundAmount,
+      },
+    });
+
+    const cancelled = await tx.tickets.updateMany({
+      where: { id: { in: ticketIds }, bookingId, status: "CONFIRMED" },
+      data: { status: "CANCELLED", cancellationId: cancellation.id },
+    });
+    if (cancelled.count !== ticketIds.length) {
+      throw conflict("These tickets were already cancelled");
     }
+
+
+    await tx.sessionSeat.updateMany({
+      where: { id: { in: sessionSeatIds }, status: "BOOKED" },
+      data: { status: "AVAILABLE", lockedUntil: null, bookingId: null },
+    });
 
     await tx.booking.update({
-      where: {id: bookingId, userId},
-      data: {
-        status: 'CANCELLED',
-        cancellationId: cancellation.id
-      }
-    })
-    await tx.tickets.update({
-      where: {id: {in: ticketIds}, bookingId},
-      data: {
-        status: 'CANCELLED',
-        cancellationId: cancellation.id
-      }
-    })
-    await tx.sessionSeat.update({
-      where: {id: {id: sessionSeatIds}},
-      data: {
-        status: 'AVAILABLE'
-      }
-    })
+      where: { id: bookingId },
+      data: { status: "CANCELLED" },
+    });
 
     return {
-      success: "cancelled Successfully",
-      totalCancelled: cancellation.ticketCount,
-      refund: refundedAmount
-    }
-    
-  })
+      cancellationId: cancellation.id,
+      cancelledCount: active.length,
+      refundAmount,
+      refundRef: cancellation.refundRef,           // null until the gateway refund exists
+      refundStatus: cancellation.status,
+      paymentRef: booking.paymentRef,
+    };
+  });
 
-  return {claimed}
-
-}
+  const { paymentRef, ...response } = result;
+  return response;                                 // not { claimed }: the page reads refundAmount, refundRef, refundStatus
+};
 
 
 export {
