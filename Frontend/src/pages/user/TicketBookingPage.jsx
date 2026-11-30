@@ -105,61 +105,65 @@ export default function TicketBookingPage() {
 
   
   
+  // opens the Razorpay popup for an order the backend created.
+  // `confirm` receives the three Razorpay values and tells the backend to verify and book.
+  const openCheckout = (order, confirm) => {
+    const rzp = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency,
+      order_id: order.orderId,
+      name: "Occasia",
+      description: "Ticket booking",
+
+      // runs only if the payment succeeded
+      handler: async (response) => {
+        try {
+          const data = await confirm({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          });
+          toast.success("Booking confirmed");
+          setBookedId(data.bookingId);
+        } catch (err) {
+          toast.error(err.message);
+          if (err.status === 409) backToSelection();
+        } finally {
+          setPaying(false);
+        }
+      },
+
+      // user closed the popup without paying
+      modal: { ondismiss: () => setPaying(false) },
+    });
+
+    // bank declined or payment failed
+    rzp.on("payment.failed", (r) => {
+      toast.error(r.error.description || "Payment failed");
+      setPaying(false);
+    });
+
+    rzp.open();
+  };
+
   const handlePay = async () => {
     if (paying) return;
     setPaying(true);
     try {
       if (hasItems) {
-        // ticket categories: pay through Razorpay
-
-        // 1. backend works out the price and creates the Razorpay order
+        // ticket categories: backend creates the order, then verifies after payment
         const order = await createPaymentOrder({ sessionId, items });
-
-        // 2. build the Razorpay popup
-        const rzp = new window.Razorpay({
-          key: order.keyId,
-          amount: order.amount,
-          currency: order.currency,
-          order_id: order.orderId,
-          name: "Occasia",
-          description: "Ticket booking",
-
-          // runs only if the payment succeeded
-          handler: async (response) => {
-            try {
-              const data = await payForBooking({
-                sessionId,
-                items,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-              });
-              toast.success("Booking confirmed");
-              setBookedId(data.bookingId);
-            } catch (err) {
-              toast.error(err.message);
-              if (err.status === 409) backToSelection();
-            } finally {
-              setPaying(false);
-            }
-          },
-
-          // user closed the popup without paying
-          modal: { ondismiss: () => setPaying(false) },
-        });
-
-        // bank declined or payment failed
-        rzp.on("payment.failed", (r) => {
-          toast.error(r.error.description || "Payment failed");
-          setPaying(false);
-        });
-
-        rzp.open();
+        openCheckout(order, (rp) =>
+          payForBooking({ sessionId, items, ...rp }),
+        );
       } else {
-        // movie seats: unchanged flow (not through Razorpay yet)
-        await payForMovieTickets({sessionId, selectedSeats});
-        const data = await confirmMovieBooking({sessionId, selectedSeats});
-        setBookedId(data.bookingId);
+        // movie seats: backend holds the seats and creates the order,
+        // then verifies the payment and books the seats
+        const order = await payForMovieTickets({ sessionId, selectedSeats });
+        openCheckout(order, (rp) =>
+          confirmMovieBooking({ sessionId, selectedSeats, ...rp }),
+        );
       }
     } catch (err) {
       toast.error(err.message);

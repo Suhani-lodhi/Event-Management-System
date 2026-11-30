@@ -14,6 +14,7 @@ export const updateEventAndSessionStatuses = async () => {
         },
         data: {
           status: "ACTIVE",
+
         },
       }),
 

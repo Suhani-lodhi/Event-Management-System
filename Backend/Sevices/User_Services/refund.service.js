@@ -3,11 +3,16 @@ import { razorpay } from "../../utils/razorpay.js";
 
 // Cancellation.status in the database: PENDING | REFUND | FAILED
 // What we show to the user:            PENDING | PROCESSED | FAILED
-export const publicRefundStatus = (dbStatus) =>
-  dbStatus === "REFUND" ? "PROCESSED" : dbStatus;
+export const publicRefundStatus = (dbStatus, refundRef) =>
+  dbStatus === "REFUND"
+    ? refundRef
+      ? "PROCESSED"
+      : "NOT_APPLICABLE" // marked done, but no money was due
+    : dbStatus;
 
 // Used when a booking has no online payment (for example, bookings made before Razorpay)
 export const NO_PAYMENT_MSG = "No online payment found. Refund manually.";
+export const NO_REFUND_DUE_MSG = "No refund due (refund amount is below Rs 1).";
 
 const toPaise = (decimal) => Math.round(Number(decimal) * 100);
 const errText = (e) =>
@@ -36,7 +41,23 @@ export const initiateRefund = async (cancellationId) => {
 
   // already created or finished: nothing to do (the webhook finishes pending ones)
   if (c.refundRef) {
-    return { refundRef: c.refundRef, status: publicRefundStatus(c.status) };
+    return {
+      refundRef: c.refundRef,
+      status: publicRefundStatus(c.status, c.refundRef),
+    };
+  }
+
+  // nothing to send (for example the event's refund percentage is 0)
+  if (toPaise(c.refundAmount) < 100) {
+    await prisma.cancellation.update({
+      where: { id: cancellationId },
+      data: {
+        status: "REFUND",
+        refundedAt: new Date(),
+        refundError: NO_REFUND_DUE_MSG,
+      },
+    });
+    return { refundRef: null, status: "NOT_APPLICABLE" };
   }
 
   const payment = await prisma.paymentOrder.findFirst({

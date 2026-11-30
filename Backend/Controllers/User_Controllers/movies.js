@@ -2,8 +2,13 @@ import { StatusCodes } from "http-status-codes";
 import { isUUID } from "class-validator";
 import prisma from "../../index.js";
 import { sendMessageError } from "../../utils/serviceError.js";
-import { cancelBookingService, getBookingSummaryService } from "../../Sevices/User_Services/booking.service.js";
-import { cancelMovieBookingService, confirmBooking, payForMovieSeatService } from "../../Sevices/User_Services/movie.service.js";
+import {
+  bad,
+  cancelBookingService,
+  createMoviePaymentOrderService,
+  getBookingSummaryService,
+  payForBookingService,
+} from "../../Sevices/User_Services/booking.service.js";
 
 const LEGEND_COLORS = ["#8B5CF6", "#0EA5E9", "#16A34A", "#F59E0B", "#EC4899"];
 
@@ -63,28 +68,25 @@ const seatMap = async (req, res) => {
 
     const now = new Date();
 
-    
     const categories = [...sessionData.subVenue.seatCategories].sort(
       (a, b) =>
-        (a.seatDetails[0]?.rowNumber ?? 0) - (b.seatDetails[0]?.rowNumber ?? 0)
+        (a.seatDetails[0]?.rowNumber ?? 0) - (b.seatDetails[0]?.rowNumber ?? 0),
     );
 
-    
     const sessionSeatMap = new Map(
       sessionData.sessionSeats.map((sessionSeat) => [
         sessionSeat.seatDetailId,
         sessionSeat,
-      ])
+      ]),
     );
 
     const categoryPriceMap = new Map(
       sessionData.sessionCategoryPrices.map((item) => [
         item.seatCategoryId,
         item,
-      ])
+      ]),
     );
 
-    
     const seatSize = 24;
     const horizontalGap = 36;
     const verticalGap = 38;
@@ -96,9 +98,9 @@ const seatMap = async (req, res) => {
         Math.max(
           category.columnCount || 0,
           ...category.seatDetails.map((seat) => seat.columnNumber),
-          0
-        )
-      )
+          0,
+        ),
+      ),
     );
 
     const canvasWidth =
@@ -106,13 +108,10 @@ const seatMap = async (req, res) => {
 
     let currentY = 105;
 
-    
     const sections = categories.map((category, categoryIndex) => {
-      const seats = category.seatDetails; 
+      const seats = category.seatDetails;
       const categoryPrice = categoryPriceMap.get(category.id)?.price;
 
-      
-      
       const firstRow = seats[0]?.rowNumber ?? 0;
       const lastRow = seats[seats.length - 1]?.rowNumber ?? 0;
       const rowsInSection = seats.length ? lastRow - firstRow + 1 : 0;
@@ -121,16 +120,13 @@ const seatMap = async (req, res) => {
       const sectionHeight =
         45 + Math.max(0, rowsInSection - 1) * verticalGap + seatSize;
 
-      
       const kerusiSeats = seats
         .map((seat) => {
           const sessionSeat = sessionSeatMap.get(seat.id);
 
-          
           if (!sessionSeat) return null;
 
           return {
-            
             id: sessionSeat.id,
 
             label: seat.columnName,
@@ -142,7 +138,6 @@ const seatMap = async (req, res) => {
 
             type: category.id,
 
-            
             ...(categoryPrice !== undefined && {
               price: {
                 amount: Math.round(Number(categoryPrice) * 100),
@@ -178,13 +173,11 @@ const seatMap = async (req, res) => {
         seats: kerusiSeats,
       };
 
-      
       currentY += sectionHeight + 35;
 
       return section;
     });
 
-    
     if (sections.length > 0) {
       sections[0].elements = [
         {
@@ -199,7 +192,6 @@ const seatMap = async (req, res) => {
       ];
     }
 
-    
     const map = {
       kerusi: "1.0",
 
@@ -219,7 +211,6 @@ const seatMap = async (req, res) => {
 
       seatSize,
 
-      
       legend: categories.map((category, index) => {
         const price = categoryPriceMap.get(category.id)?.price;
 
@@ -236,7 +227,6 @@ const seatMap = async (req, res) => {
       sections,
     };
 
-    
     const stateSeats = {};
 
     sessionData.sessionSeats.forEach((sessionSeat) => {
@@ -264,7 +254,6 @@ const seatMap = async (req, res) => {
       seats: stateSeats,
     };
 
-    
     const prices = Object.fromEntries(
       categories.map((category) => {
         const categoryPrice = categoryPriceMap.get(category.id);
@@ -275,10 +264,9 @@ const seatMap = async (req, res) => {
             price: categoryPrice ? Number(categoryPrice.price) : 0,
           },
         ];
-      })
+      }),
     );
 
-    
     const kerusiSession = {
       kerusi: "1.0",
       id: sessionData.id,
@@ -297,7 +285,7 @@ const seatMap = async (req, res) => {
         session: kerusiSession,
         state,
         prices,
-        settings: sessionData.event.settings
+        settings: sessionData.event.settings,
       },
     });
   } catch (error) {
@@ -312,73 +300,90 @@ const seatMap = async (req, res) => {
 
 const getMovieSummary = async (req, res) => {
   try {
-    const {sessionId, selectedSeats} = req.body;
+    const { sessionId, selectedSeats } = req.body;
 
-    console.log(sessionId);
-const tickets = await prisma.sessionSeat.findMany({
-  where: { id: { in: selectedSeats }, sessionId },        
-  select: { sessionCategoryPriceId: true },
-});
+    if (!Array.isArray(selectedSeats) || selectedSeats.length === 0) {
+      throw bad("Select at least one seat");
+    }
 
-if (tickets.length !== new Set(selectedSeats).size) {
-  throw new Error("Invalid seat selection"), { status: 400 };
-}
+    const tickets = await prisma.sessionSeat.findMany({
+      where: { id: { in: selectedSeats }, sessionId },
+      select: { sessionCategoryPriceId: true },
+    });
 
-const countByCategory = (rows) => {
-  const counts = new Map();
-  for (const row of rows) {
-    const id = row.sessionCategoryPriceId;
-    counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-  return [...counts].map(([categoryId, count]) => ({ sessionCategoryPriceId: categoryId, quantity: count}));
-};
+    if (tickets.length !== new Set(selectedSeats).size) {
+      throw bad("Invalid seat selection");
+    }
 
-const categoryCounts = countByCategory(tickets);
+    const countByCategory = (rows) => {
+      const counts = new Map();
+      for (const row of rows) {
+        const id = row.sessionCategoryPriceId;
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+      return [...counts].map(([categoryId, count]) => ({
+        sessionCategoryPriceId: categoryId,
+        quantity: count,
+      }));
+    };
 
-console.log(categoryCounts);
+    const categoryCounts = countByCategory(tickets);
 
-const data = await getBookingSummaryService({sessionId, items: categoryCounts});
+    console.log(categoryCounts);
+
+    const data = await getBookingSummaryService({
+      sessionId,
+      items: categoryCounts,
+    });
     res.status(StatusCodes.OK).json(data);
   } catch (err) {
     sendMessageError(res, err, "Could not complete booking");
   }
 };
 
-
-const payForMovieSeats = async (req, res) =>{
-  const {selectedSeats, sessionId} = req.body;
-  const userId = req.user.id;
-  try{
-     const data = await payForMovieSeatService({selectedSeats, sessionId, userId});
-    res.status(StatusCodes.OK).json(data);
+// "Pay now" for movie seats: holds the seats and creates the Razorpay order.
+// Returns { orderId, amount, currency, keyId } for the Razorpay popup.
+const payForMovieSeats = async (req, res) => {
+  try {
+    const data = await createMoviePaymentOrderService(req.user.id, req.body);
+    res.status(StatusCodes.CREATED).json(data);
+  } catch (err) {
+    console.error("payForMovieSeats failed:", err);
+    sendMessageError(res, err, "Could not start payment");
   }
-  catch(err){
+};
+
+// After the Razorpay popup succeeds: verifies the payment signature and books the seats.
+// Body: { sessionId, selectedSeats, razorpay_order_id, razorpay_payment_id, razorpay_signature }
+const confirmMovieBooking = async (req, res) => {
+  try {
+    const data = await payForBookingService(req.user.id, req.body);
+    res.status(StatusCodes.CREATED).json(data);
+  } catch (err) {
     sendMessageError(res, err, "Could not complete booking");
   }
-}
+};
 
-const confirmMovieBooking = async (req, res) =>{
-  const {selectedSeats, sessionId} = req.body;
-  const userId = req.user.id;
-  try{
-     const data = await confirmBooking({selectedSeats, sessionId, userId});
-    res.status(StatusCodes.OK).json(data);
-  }
-  catch(err){
-    sendMessageError(res, err, "Could not complete booking");
-  }
-}
-
+// Cancels the booking (all active tickets, or the ticketIds sent in the body),
+// frees the seats and starts the Razorpay refund. Same service as event bookings.
 const cancelMovieBooking = async (req, res) => {
-  const {bookingId} = req.params;
-  const userId = req.user.id;
-
-  try{
-      const data = await cancelMovieBookingService({bookingId, userId})
-      res.status(StatusCodes.OK).json(data)
-  }catch(err){
+  try {
+    const { ticketIds } = req.body ?? {};
+    const data = await cancelBookingService(
+      req.user.id,
+      req.params.bookingId,
+      ticketIds,
+    );
+    res.status(StatusCodes.OK).json(data);
+  } catch (err) {
     sendMessageError(res, err, "Could not cancel booking");
   }
-}
+};
 
-export { seatMap, getMovieSummary, payForMovieSeats, confirmMovieBooking, cancelMovieBooking };
+export {
+  seatMap,
+  getMovieSummary,
+  payForMovieSeats,
+  confirmMovieBooking,
+  cancelMovieBooking,
+};
