@@ -195,6 +195,7 @@ model Event {
   Description      String?
   currentSessionId String?       @unique @db.Uuid
   imageUrl         String?
+  videoUrl         String?
   status           EventStatus?  @default(DRAFTED)
   isDeleted        Boolean       @default(false)
   activeAt         DateTime?
@@ -206,7 +207,7 @@ model Event {
   @@index([status, activeAt])
 }
 
-model Session {CONFIRMED
+model Session {
   id                    String                 @id @default(uuid()) @db.Uuid
   eventId               String                 @db.Uuid
   subVenueId            String                 @db.Uuid

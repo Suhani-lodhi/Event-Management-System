@@ -2,6 +2,7 @@ import path from "path";
 import { StatusCodes } from "http-status-codes";
 import { removeUploadedFile, removeFile } from "../../utils/imagehandle.js";
 import { ServiceError, handleServiceError } from "../../utils/serviceError.js";
+import { getYoutubeId } from "../../utils/youtube.js";
 
 
 export const assertFound = (value, msg) => {
@@ -19,28 +20,36 @@ export const handleError = async (err, file, fallbackMsg) => {
 };
 
 
-export const validateCreateEvent = ({ category, genre, Title }) => {
+export const validateCreateEvent = ({ category, genre, Title, videoUrl }) => {
   if (!category || !genre || !Title) {
     throw new ServiceError("required info not found", StatusCodes.BAD_REQUEST);
+  }
+const link = videoUrl?.trim()
+  if(link&&!getYoutubeId(link)){
+    throw new ServiceError("Please Provide a valid youtube link.", StatusCodes.BAD_REQUEST);
   }
 };
 
 
-export const buildEventData = (
-  { category, genre, Title, Description, settings },
-  file,
-) => ({
+export const buildEventData = ({ category, genre, Title, Description, settings, videoUrl },file) => (
+  {
   category,
   genre,
   Title,
   Description: Description || null,
   settings: JSON.parse(settings),
   imageUrl: file ? `/uploads/${file.filename}` : null,
+  videoUrl: videoUrl? normalizeYoutubeUrl(videoUrl) : null
 });
+
+export const normalizeYoutubeUrl = (input) => {
+  const id = getYoutubeId(input);
+  return id ? `https://www.youtube.com/watch?v=${id}` : null;
+};
 
 
 export const buildUpdateData = (
-  { category, genre, Title, Description, settings },
+  { category, genre, Title, Description, settings, videoUrl },
   file,
 ) => ({
   ...(category && { category }),
@@ -49,6 +58,7 @@ export const buildUpdateData = (
   ...(Description !== undefined && { Description }),
   ...(settings !== undefined && {settings: parseSettings(settings)}),
   ...(file && { imageUrl: `/uploads/${file.filename}` }),
+  ...(videoUrl && {videoUrl : normalizeYoutubeUrl(videoUrl)})
 });
 
 export const parseSettings = (settings) => {
