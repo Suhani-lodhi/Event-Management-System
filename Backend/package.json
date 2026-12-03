@@ -13,7 +13,7 @@
   "dependencies": {
     "@mui/x-data-grid": "^9.18.0",
     "@prisma/adapter-pg": "^7.10.0",
-    "@prisma/client": "^7.10.0",
+    "@prisma/client": "7.10.1",
     "bcrypt": "^6.0.0",
     "class-validator": "^0.15.1",
     "cookie-parser": "^1.4.7",
@@ -29,8 +29,10 @@
     "nodemailer": "^10.1.0",
     "nodemon": "^3.1.14",
     "pg": "^8.23.0",
-    "prisma": "^7.10.0",
     "qrcode": "^1.5.4",
     "razorpay": "^2.9.8"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1"
   }
 }

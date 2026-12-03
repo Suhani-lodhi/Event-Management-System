@@ -206,7 +206,7 @@ model Event {
   @@index([status, activeAt])
 }
 
-model Session {CONFIRMED
+model Session {
   id                    String                 @id @default(uuid()) @db.Uuid
   eventId               String                 @db.Uuid
   subVenueId            String                 @db.Uuid
@@ -226,6 +226,7 @@ model Session {CONFIRMED
   @@index([eventId, status])
   @@index([registrationStatus, regStartdateTime])
   @@index([registrationStatus, regEndDateTime])
+  @@index([subVenueId, startDateTime, endDateTime])
 }
 
 model SessionCategoryPrice {

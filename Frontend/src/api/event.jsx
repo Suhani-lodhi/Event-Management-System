@@ -143,7 +143,16 @@ const getSubVenues = async (id) =>{
          throw new Error("could not fetch sub venues");
     }
 }
-
+const getSubVenueAvailability = async ({ venueId, start, end, excludeSessionId }) => {
+    try {
+        const res = await axiosInstance.get(`organizer/subVenueAvailability/${venueId}`, {
+            params: { start, end, excludeSessionId },
+        });
+        return res.data;
+    } catch (err) {
+        throw new Error("could not check sub venue availability");
+    }
+};
 const createVenue = async (data)=>{
     try{
        const res = await axiosInstance.post(`organizer/createVenue`, data);
@@ -353,5 +362,5 @@ export { CreateEvent, getAllEvents, getEventDetails, createSession, getVenues, g
     createVenue , getVenuesOfOrganizer, deleteVenueById, getVenueDetails, deleteSubVenue, editVenueById, 
     editSubVenueById,createSubVenue, seatErr,getSeatCategories,createSeatCategory,updateSeatCategory,
     deleteSeatCategory, getSessionPricing, saveSessionPricing, updateEventStatus, updateRegistrationStatus,
-    getBookingStats, getBookingDetails, markAttendance, getBookingsByEmail
+    getBookingStats, getBookingDetails, markAttendance, getBookingsByEmail, getSubVenueAvailability
 };
