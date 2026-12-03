@@ -11,6 +11,9 @@ import {
   assertSubVenuesFound,
   buildSessionData,
   buildSessionUpdateData,
+  assertSlotsFree,
+  toSlotConflict,
+  SLOT_HOLDING_STATUSES,
 } from "../../Sevices/Organizer_Services/session.service.js";
 import { findOrganizer } from "../../utils/findOrganizer.js";
 
@@ -34,11 +37,18 @@ const createSession = async (req, res) => {
     });
     assertSubVenuesFound(count, subVenueIds);
 
-    const sessions = await prisma.$transaction(
-      validated.map((v) =>
-        prisma.session.create({ data: buildSessionData(eventId, v) }),
-      ),
-    );
+    // check and save in one transaction, so nobody can take the slot in between
+    const sessions = await prisma.$transaction(async (tx) => {
+      await assertSlotsFree(tx, validated);
+
+      const created = [];
+      for (const v of validated) {
+        created.push(
+          await tx.session.create({ data: buildSessionData(eventId, v) }),
+        );
+      }
+      return created;
+    });
 
     res.status(StatusCodes.CREATED).json({
       sessions,
@@ -46,7 +56,7 @@ const createSession = async (req, res) => {
       success: true,
     });
   } catch (err) {
-    sendError(res, err, "could not create session(s)");
+    sendError(res, toSlotConflict(err), "could not create session(s)");
   }
 };
 
@@ -96,9 +106,24 @@ const updateSessionById = async (req, res) => {
       "not authorized to update this session",
     );
 
-    const updated = await prisma.session.update({
-      where: { id: sessionId },
-      data: buildSessionUpdateData(req.body, session),
+    const data = buildSessionUpdateData(req.body, session);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      // only sessions that hold their slot are checked, and never against themselves
+      if (SLOT_HOLDING_STATUSES.includes(session.status)) {
+        await assertSlotsFree(
+          tx,
+          [
+            {
+              subVenueId: data.subVenueId ?? session.subVenueId,
+              start: data.startDateTime,
+              end: data.endDateTime,
+            },
+          ],
+          { excludeSessionId: sessionId },
+        );
+      }
+      return tx.session.update({ where: { id: sessionId }, data });
     });
 
     res.status(StatusCodes.OK).json({
@@ -107,7 +132,7 @@ const updateSessionById = async (req, res) => {
       success: true,
     });
   } catch (err) {
-    sendError(res, err, "could not update session");
+    sendError(res, toSlotConflict(err), "could not update session");
   }
 };
 

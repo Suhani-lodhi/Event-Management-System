@@ -10,6 +10,7 @@ import {
   buildSubVenueData,
   buildSubVenueUpdateData,
 } from "../../Sevices/Organizer_Services/venue.service.js";
+import { getVenueAvailability } from "../../Sevices/Organizer_Services/session.service.js";
 
 const createVenue = async (req, res) => {
   try {
@@ -94,11 +95,14 @@ const deleteVenue = async (req, res) => {
     assertFound(venue, "venue not found");
 
     const sessionCount = await prisma.session.count({
-      where: { subVenue: { venueId } , status: { in: ["DRAFTED", "PUBLISHED", "ACTIVE"] }},
+      where: {
+        subVenue: { venueId },
+        status: { in: ["DRAFTED", "PUBLISHED", "ACTIVE"] },
+      },
     });
     assertNoSessions(sessionCount);
 
-     await prisma.venue.update({
+    await prisma.venue.update({
       where: { id: venueId },
       data: { isDeleted: true },
     });
@@ -124,11 +128,13 @@ const getVenues = async (req, res) => {
         select: { category: true },
       });
       if (!event) {
-        return res.status(StatusCodes.NOT_FOUND).json({ success: false, message: "Event not found" });
+        return res
+          .status(StatusCodes.NOT_FOUND)
+          .json({ success: false, message: "Event not found" });
       }
       console.log("venue controller", event);
-      where.theater = event.category === "MOVIE";   
-    } 
+      where.theater = event.category === "MOVIE";
+    }
 
     const venues = await prisma.venue.findMany({
       where,
@@ -144,7 +150,7 @@ const getVenues = async (req, res) => {
 const getVenuesByOrganizerId = async (req, res) => {
   try {
     const venues = await prisma.venue.findMany({
-      where: { userId: req.user.id , isDeleted: false},
+      where: { userId: req.user.id, isDeleted: false },
       include: { subVenues: true },
       orderBy: { id: "desc" },
     });
@@ -162,6 +168,23 @@ const getSubVenuesByVenueId = async (req, res) => {
     res.status(StatusCodes.OK).json({ subVenues, success: true });
   } catch (err) {
     sendError(res, err, "could not fetch subvenues");
+  }
+};
+
+// Sub venues of a venue, each marked available or not for ?start=...&end=... (ISO date times).
+// Optional ?excludeSessionId=... when editing a session, so it does not clash with itself.
+const getSubVenueAvailability = async (req, res) => {
+  try {
+    const { start, end, excludeSessionId } = req.query;
+    const subVenues = await getVenueAvailability(prisma, {
+      venueId: req.params.venueId,
+      start,
+      end,
+      excludeSessionId,
+    });
+    res.status(StatusCodes.OK).json({ subVenues, success: true });
+  } catch (err) {
+    sendError(res, err, "could not check availability");
   }
 };
 
@@ -215,6 +238,7 @@ export {
   deleteVenue,
   createSubVenue,
   getSubVenuesByVenueId,
+  getSubVenueAvailability,
   getSubVenuesBySubVenueId,
   getVenuesByOrganizerId,
   updateSubVenue,

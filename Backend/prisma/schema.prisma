@@ -227,6 +227,7 @@ model Session {
   @@index([eventId, status])
   @@index([registrationStatus, regStartdateTime])
   @@index([registrationStatus, regEndDateTime])
+  @@index([subVenueId, startDateTime, endDateTime])
 }
 
 model SessionCategoryPrice {

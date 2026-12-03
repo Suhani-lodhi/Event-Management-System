@@ -11,6 +11,7 @@ import {
   updateVenue,
   getVenuesByOrganizerId,
   createSubVenue,
+  getSubVenueAvailability,
 } from "../../Controllers/Organizer_Controllers/venue.js";
 const router = express.Router();
 
@@ -20,6 +21,7 @@ router.patch("/updateVenue/:id", updateVenue);
 router.delete("/deleteVenue/:id", deleteVenue);
 router.get("/venuesByOrganizerId", getVenuesByOrganizerId);
 router.get("/subVenues/:venueId", getSubVenuesByVenueId);
+router.get("/subVenueAvailability/:venueId", getSubVenueAvailability);
 router.post("/createSubVenue/:id", createSubVenue);
 router.get("/subVenue/:subVenueId", getSubVenuesBySubVenueId);
 router.get("/venue/:id", getVenueById);
