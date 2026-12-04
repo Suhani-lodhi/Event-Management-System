@@ -1,0 +1,91 @@
+.seat-test-page{
+  display: flex;
+}
+
+
+.seat-map-container{
+  margin: 0px 20px;
+  width: 70%
+}
+
+.selection-summary {
+  width: 100%;
+  max-width: 420px;
+  margin: 200px auto;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  font-size: 14px;
+  color: #333;
+}
+
+.selection-summary h3 {
+  margin: 0 0 5px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.selection-header{
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.selection-summary p {
+  margin: 0 0 8px;
+}
+
+
+.selection-summary h3 + p {
+  color: #888;
+  font-style: italic;
+}
+
+.selection-summary .info {
+  color: #888;
+  font-style: italic;
+}
+
+/* buttons share one row */
+.selection-summary button {
+  display: inline-block;
+  margin: 12px 8px 0 0;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 500;
+ 
+}
+
+
+/* "next" is the primary action */
+.selection-summary button:last-of-type {
+  float: right;
+  margin-right: 0;
+}
+
+
+
+/* clear the float so the card wraps its buttons */
+.selection-summary::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+@media (max-width: 600px) {
+  .selection-summary {
+    max-width: none;
+    margin: 16px 0;
+  }
+
+  .selection-summary button {
+    width: 100%;
+    margin: 8px 0 0;
+  }
+
+  .selection-summary button:last-of-type {
+    float: none;
+  }
+}
