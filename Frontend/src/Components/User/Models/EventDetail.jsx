@@ -4,6 +4,8 @@ import { getEventDetailsForUser } from "../../../api/user.jsx";
 import { getImageSrc } from "../../../utils/imageUrl.jsx";
 import "../Styles/EventDetails.css";
 import EventSettingDialog from "./EventSettingDialog.jsx";
+import EventVideo from "./EventVideo.jsx";
+import Dialog from "@mui/material/Dialog";
 
 function formatDate(value) {
   if (!value) return "—";
@@ -55,6 +57,8 @@ export default function ParticipantEventDetails() {
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
+
 
   useEffect(() => {
     async function fetchEvent() {
@@ -153,6 +157,25 @@ export default function ParticipantEventDetails() {
             <p className="description">{event.Description}</p>
           </>
         )}
+
+       {event.videoUrl && (
+  <button className="btn" onClick={() => setVideoOpen(true)}>▶ Watch trailer</button>
+)}
+
+<Dialog open={videoOpen} onClose={() => setVideoOpen(false)} maxWidth="md" fullWidth
+  sx={{
+    "& .MuiDialog-paper": {
+      borderRadius: 3,                 
+      padding: 1,
+      boxShadow: "0 12px 40px rgba(0,0,0,0.25)",
+    },
+    "& .MuiBackdrop-root": {
+      backgroundColor: "rgba(0,0,0,0.6)",  
+      backdropFilter: "blur(3px)",          
+    },
+  }}>
+  <EventVideo videoUrl={event.videoUrl} title={event.Title} />
+</Dialog>
 
         {event.organizer?.displayName && (
           <p className="organizer">

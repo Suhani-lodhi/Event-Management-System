@@ -10,6 +10,7 @@ import {
   handleError,
 } from "../../Sevices/Organizer_Services/event.service.js";
 import { findOrganizer } from "../../utils/findOrganizer.js";
+import { getYoutubeId } from "../../utils/youtube.js";
 
 const createEvent = async (req, res) => {
   try {
@@ -17,6 +18,7 @@ const createEvent = async (req, res) => {
     console.log(req.body, req.file);
     const organizer = await findOrganizer(req.user.id);
     assertFound(organizer, "invalid organizer: organizer not found");
+    
 
     const event = await prisma.event.create({
       data: {
@@ -94,6 +96,11 @@ const updateEventById = async (req, res) => {
     assertFound(event, "event not found");
     assertOwner(event, organizer, "not authorized to update this event");
     console.log(req.body);
+    const {videoUrl} = req.body;
+    const link = videoUrl?.trim();
+      if(link&&!getYoutubeId(link)){
+        throw new ServiceError("Please Provide a valid youtube link.", StatusCodes.BAD_REQUEST);
+      }
     const updated = await prisma.event.update({
       where: { id },
       data: buildUpdateData(req.body, req.file),

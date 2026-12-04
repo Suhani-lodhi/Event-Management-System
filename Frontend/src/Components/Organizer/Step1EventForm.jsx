@@ -3,15 +3,10 @@ import ConfirmCreateDialog from './models/ConfirmCreateDialog'
 import { useEffect, useRef, useState } from 'react';
 import { CreateEvent, getEventDetails, updateEvent } from '../../api/event';
 import { toast } from 'react-toastify';
+import TextField from '@mui/material/TextField';
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export default function Step1EventForm({ setStep, setEventId, id, createEvent }) {
-  const formRef = useRef(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [loading, setLoading] = useState(Boolean(id)); 
-  const [image, setImage] = useState(null);      
-const [preview, setPreview] = useState(null);
-  const [settings, setSettings] = useState({
+const DEFAULT_SETTINGS = {
     entry: {
       idRequired: true,
       minimumAge: 18,
@@ -29,66 +24,79 @@ const [preview, setPreview] = useState(null);
       refundAllowed: true,
       refundPercentage: 100
     }
-  })
+  }
+
+export default function Step1EventForm({ setStep, setEventId, id, createEvent }) {
+  const formRef = useRef(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [loading, setLoading] = useState(Boolean(id));
+  const [image, setImage] = useState(null);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+
 
   const [eventData, setEventData] = useState({
     title: "",
     description: "",
     category: "",
-    genre: "",
+    genre: ""
   });
 
   useEffect(() => {
-    if (id){
-        async function getDataForEdit() {
-      try {
-        const data = await getEventDetails(id);
-        console.log(data);
-        setEventData({
-          title: data.event.Title,
-          description: data.event.Description,
-          category: data.event.category,
-          genre: data.event.genre,
-        });
-        data.event.settings!=={} && setSettings(data.event.settings) ;
-        if(data.event.imageUrl){
-          setPreview(`${API_URL}${data.event.imageUrl}`)
+    if (id) {
+      async function getDataForEdit() {
+        try {
+          const data = await getEventDetails(id);
+          console.log(data);
+          setEventData({
+            title: data.event.Title,
+            description: data.event.Description,
+            category: data.event.category,
+            genre: data.event.genre,
+          });
+          data.event.settings !== {} && setSettings(data.event.settings);
+          if (data.event.imageUrl) {
+            setPreview(`${API_URL}${data.event.imageUrl}`)
+          }
+          else {
+            setImage(null);
+            setPreview(null);
+          }
+          setVideoUrl(data.event.videoUrl ?? "");
+          setEventId(id);
+        } catch (err) {
+          console.log("could not load event for editing");
+        } finally {
+          setLoading(false);
         }
-        else{
-          setImage(null);
-          setPreview(null);
-        }
-        setEventId(id);
-      } catch (err) {
-        console.log("could not load event for editing");
-      } finally {
-        setLoading(false);
       }
-    }
 
-    getDataForEdit();
+      getDataForEdit();
     }
-    else{
+    else {
       setEventData({
-      title: "",
-      description: "",
-      category: "",
-      genre: "",
-    });
-    setEventId(null)
-    setLoading(false);
-    setImage(null);
-    setPreview(null)
+        title: "",
+        description: "",
+        category: "",
+        genre: "",
+      });
+      setEventId(null)
+      setLoading(false);
+      setImage(null);
+      setPreview(null);
+      setVideoUrl("");
+      setSettings(DEFAULT_SETTINGS)
     }
 
-   
+
   }, [id]);
 
   function updateField(field, value) {
     setEventData((prev) => ({ ...prev, [field]: value }));
   }
 
-  function updateSetting (section, key, value){
+  function updateSetting(section, key, value) {
     setSettings((prev) => ({
       ...prev,
       [section]: {
@@ -112,25 +120,25 @@ const [preview, setPreview] = useState(null);
   }
 
   function handleImageChange(e) {
-  const file = e.target.files[0];
-  if (!file) return;
+    const file = e.target.files[0];
+    if (!file) return;
 
-  console.log(file);
+    console.log(file);
 
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    toast.error("Only JPG, PNG or WEBP images are allowed");
-    e.target.value = "";
-    return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Only JPG, PNG or WEBP images are allowed");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be smaller than 5 MB");
+      e.target.value = "";
+      return;
+    }
+
+    setImage(file);
+    setPreview(URL.createObjectURL(file));
   }
-  if (file.size > 5 * 1024 * 1024) {
-    toast.error("Image must be smaller than 5 MB");
-    e.target.value = "";
-    return;
-  }
-
-  setImage(file);
-  setPreview(URL.createObjectURL(file));
-}
 
   // async function submitEvent() {
   //   const payload = {
@@ -159,33 +167,35 @@ const [preview, setPreview] = useState(null);
   // }
 
   async function submitEvent() {
-  const formData = new FormData();
-  formData.append("Title", eventData.title);
-  formData.append("Description", eventData.description);
-  formData.append("category", eventData.category);
-  formData.append("genre", eventData.genre);
-  if (image) formData.append("image", image); 
-  formData.append("settings", JSON.stringify(settings));
+    const formData = new FormData();
+    formData.append("Title", eventData.title);
+    formData.append("Description", eventData.description);
+    formData.append("category", eventData.category);
+    formData.append("genre", eventData.genre);
+    if (image) formData.append("image", image);
+    if (videoUrl) formData.append("videoUrl", videoUrl)
+    formData.append("settings", JSON.stringify(settings));
 
-  console.log([...formData.entries()]);
+    console.log([...formData.entries()]);
 
-  try {
-    if (id) {
-      const event = await updateEvent(id, formData);
-      toast.success("Event edited successfully");
-      setEventId(id);
-    } else {
-      const isAdded = await CreateEvent(formData);
-      console.log("create event ----> ",isAdded.res.data.event.id)
-      setEventId(isAdded.res.data.event.id);
-      toast.success("Event created Successfully");
+    try {
+      if (id) {
+        const event = await updateEvent(id, formData);
+        toast.success("Event edited successfully");
+        setEventId(id);
+      } else {
+        const isAdded = await CreateEvent(formData);
+        console.log("create event ----> ", isAdded.res.data.event.id)
+        setEventId(isAdded.res.data.event.id);
+        toast.success("Event created Successfully");
+      }
+      setStep((prev) => prev + 1);
+    } catch (error) {
+
+      const message = error.response?.data?.msg || error.message || "Something went wrong";
+      toast.error(message);
     }
-    setStep((prev) => prev + 1);
-  } catch (err) {
-    console.error(err);
-    toast.error("Could not save event");
   }
-}
 
 
 
@@ -234,9 +244,9 @@ const [preview, setPreview] = useState(null);
           <div className='ce-card'>
             <div className='ce-card-header'>
               <label>Event card Image</label>
-            <p className="ce-card-desc">
-              Upload a landscape image for your event card.
-            </p>
+              <p className="ce-card-desc">
+                Upload a landscape image for your event card.
+              </p>
             </div>
             <div className="ce-upload-image">
               <div className="ce-upload-info">
@@ -250,16 +260,31 @@ const [preview, setPreview] = useState(null);
                 </div>
               </div>
 
-            <div className="ce-upload-actions">
-              {preview && (
-                <img src={preview} alt="Preview" className="ce-image-preview" />
-              )}
-              <label className="ce-file-btn">
-                Choose File
-                <input type="file" accept="image/*" hidden onChange={handleImageChange} />
-              </label>
+              <div className="ce-upload-actions">
+                {preview && (
+                  <img src={preview} alt="Preview" className="ce-image-preview" />
+                )}
+                <label className="ce-file-btn">
+                  Choose File
+                  <input type="file" accept="image/*" hidden onChange={handleImageChange} />
+                </label>
+              </div>
             </div>
+          </div>
+
+          <div className="ce-card">
+            <div className='ce-card-header ce-card-header-stack'>
+              <label>Event Video link</label>
             </div>
+
+            <TextField
+  label="YouTube video link (optional)"
+  helperText="Paste a single YouTube link"
+  placeholder="https://www.youtube.com/watch?v=..."
+  value={videoUrl}
+  onChange={(e) => setVideoUrl(e.target.value)}
+  fullWidth
+/>
           </div>
 
           <div className="ce-card">
@@ -317,123 +342,123 @@ const [preview, setPreview] = useState(null);
 
             <div className='event-setting-section'>
               <h3>Entry and Eligibility</h3>
-            <label>
-              <input type='checkbox'
-              checked={settings.entry.idRequired}
-              onChange={(e)=>
-                           updateSetting("entry", "idRequired", e.target.checked)
-              }
-              />
-              ID proof required for the entry
-            </label>
+              <label>
+                <input type='checkbox'
+                  checked={settings.entry.idRequired}
+                  onChange={(e) =>
+                    updateSetting("entry", "idRequired", e.target.checked)
+                  }
+                />
+                ID proof required for the entry
+              </label>
 
-           <div className="form-group">
-             <label>Minimum Age to atted the event</label>
-            <input type='number'
-            min="0"
-            defaultValue={settings.entry.minimumAge}
-            onChange={(e)=> updateSetting("entry", "minimumAge", Number(e.target.value))}
-            />
-           </div>
+              <div className="form-group">
+                <label>Minimum Age to atted the event</label>
+                <input type='number'
+                  min="0"
+                  value={settings.entry.minimumAge}
+                  onChange={(e) => updateSetting("entry", "minimumAge", Number(e.target.value))}
+                />
+              </div>
 
-            <div className="form-group">
-             <label>Ticket required above age</label>
-            <input type='number'
-            min="0"
-            defaultValue={settings.entry.ticketRequiredAboveAge}
-            onChange={(e)=> updateSetting("entry", "ticketRequiredAboveAge", Number(e.target.value))}
-            />
-           </div>
+              <div className="form-group">
+                <label>Ticket required above age</label>
+                <input type='number'
+                  min="0"
+                  value={settings.entry.ticketRequiredAboveAge}
+                  onChange={(e) => updateSetting("entry", "ticketRequiredAboveAge", Number(e.target.value))}
+                />
+              </div>
 
-           <label>
-              <input type='checkbox'
-              checked={settings.entry.reEntryAllowed}
-              onChange={(e)=>
-                           updateSetting("entry", "reEntryAllowed", e.target.checked)
-              }
-              />
-              Re-entry allowed
-            </label>
+              <label>
+                <input type='checkbox'
+                  checked={settings.entry.reEntryAllowed}
+                  onChange={(e) =>
+                    updateSetting("entry", "reEntryAllowed", e.target.checked)
+                  }
+                />
+                Re-entry allowed
+              </label>
             </div>
 
 
             <div className='event-setting-section'>
-                 <h3>Event Rules and Restrictions</h3>
-                  <label>
-              <input type='checkbox'
-              checked={settings.eventRules.photographyRecordingAllowed}
-              onChange={(e)=>
-                           updateSetting("eventRules", "photographyRecordingAllowed", e.target.checked)
-              }
-              />
-              Is Photography and recording allowed?
-            </label>
+              <h3>Event Rules and Restrictions</h3>
+              <label>
+                <input type='checkbox'
+                  checked={settings.eventRules.photographyRecordingAllowed}
+                  onChange={(e) =>
+                    updateSetting("eventRules", "photographyRecordingAllowed", e.target.checked)
+                  }
+                />
+                Is Photography and recording allowed?
+              </label>
 
 
-             <label>
-              <input type='checkbox'
-              checked={settings.eventRules.petsAllowed}
-              onChange={(e)=>
-                           updateSetting("eventRules", "petsAllowed", e.target.checked)
-              }
-              />
-              Is event pet-friendly?
-            </label>
+              <label>
+                <input type='checkbox'
+                  checked={settings.eventRules.petsAllowed}
+                  onChange={(e) =>
+                    updateSetting("eventRules", "petsAllowed", e.target.checked)
+                  }
+                />
+                Is event pet-friendly?
+              </label>
 
-             <label>
-              <input type='checkbox'
-              checked={settings.eventRules.outsideFoodAllowed}
-              onChange={(e)=>
-                           updateSetting("eventRules", "outsideFoodAllowed", e.target.checked)
-              }
-              />
-              Is outside food allowed?
-            </label>
+              <label>
+                <input type='checkbox'
+                  checked={settings.eventRules.outsideFoodAllowed}
+                  onChange={(e) =>
+                    updateSetting("eventRules", "outsideFoodAllowed", e.target.checked)
+                  }
+                />
+                Is outside food allowed?
+              </label>
 
-             <label>
-              <input type='checkbox'
-              checked={settings.eventRules.smokingAllowed}
-              onChange={(e)=>
-                           updateSetting("eventRules", "smokingAllowed", e.target.checked)
-              }
-              />
-              Smoking allowed?
-            </label>
+              <label>
+                <input type='checkbox'
+                  checked={settings.eventRules.smokingAllowed}
+                  onChange={(e) =>
+                    updateSetting("eventRules", "smokingAllowed", e.target.checked)
+                  }
+                />
+                Smoking allowed?
+              </label>
             </div>
 
             <div className='event-setting-section'>
               <h3>Booking and Cancellation</h3>
-               <label>
-              <input type='checkbox'
-              checked={settings.booking.cancellationAllowed}
-              onChange={(e)=>
-                           updateSetting("booking", "cancellationAllowed", e.target.checked)
+              <label>
+                <input type='checkbox'
+                  checked={settings.booking.cancellationAllowed}
+                  onChange={(e) =>
+                    updateSetting("booking", "cancellationAllowed", e.target.checked)
+                  }
+                />
+                Ticket cancellation allowed?
+              </label>
+
+              <label>
+                <input type='checkbox'
+                  checked={settings.booking.refundAllowed}
+                  onChange={(e) =>
+                    updateSetting("booking", "refundAllowed", e.target.checked)
+                  }
+                />
+                Refund available?
+              </label>
+
+              {
+                settings.booking.refundAllowed && (
+                  <div className="form-group">
+                    <label>Refund Percentage</label>
+
+                    <input type="number" min="0" max="100"
+                      value={settings.booking.refundPercentage}
+                      onChange={(e) => updateSetting("booking", "refundPercentage", Number(e.target.value))} />
+                  </div>
+                )
               }
-              />
-              Ticket cancellation allowed?
-            </label>
-
-            <label>
-              <input type='checkbox'
-              checked={settings.booking.refundAllowed}
-              onChange={(e)=>
-                           updateSetting("booking", "refundAllowed", e.target.checked)
-              }
-              />
-              Refund available?
-            </label>
-
-            {
-              settings.booking.refundAllowed && (
-                <div className="form-group">
-                  <label>Refund Percentage</label>
-
-                  <input type="number" min="0" max="100" 
-                  defaultValue={settings.booking.refundPercentage}
-                  onChange={(e)=> updateSetting("booking", "refundPercentage", Number(e.target.value))} />
-                </div>
-              )
-            }
 
 
             </div>
@@ -453,7 +478,7 @@ const [preview, setPreview] = useState(null);
               open={confirmOpen}
               onClose={() => setConfirmOpen(false)}
               onConfirm={handleConfirmPublish}
-              isEdit = {id ? true : false}
+              isEdit={id ? true : false}
             />
           </div>
         </form>

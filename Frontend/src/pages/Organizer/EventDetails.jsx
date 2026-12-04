@@ -7,6 +7,8 @@ import { getImageSrc } from "../../utils/imageUrl";
 import { EventStatusToggle } from "../../Components/Organizer/StatusToggles";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChartLine } from "@fortawesome/free-solid-svg-icons";
+import Dialog from "@mui/material/Dialog";
+import EventVideo from "../../Components/User/Models/EventVideo";
 
 export default function EventDetails(){
     const {id}= useParams();
@@ -14,6 +16,7 @@ export default function EventDetails(){
     const [loading, setLoading] = useState(true);
     // bumping this remounts the sessions table with fresh data
     const [tableVersion, setTableVersion] = useState(0);
+      const [videoOpen, setVideoOpen] = useState(false);
     const navigate = useNavigate();
 
     async function loadEvent(){
@@ -119,8 +122,34 @@ export default function EventDetails(){
                   </div>
                 </div>
                     <p className="od-event-description">{event.Description}</p>
-                <br />
-                <div className="od-event-tags">
+                
+                
+
+                   {event.videoUrl && (
+                  <button className="btn" onClick={() => setVideoOpen(true)}>▶ Watch trailer</button>
+                )}
+
+                
+                
+                <Dialog open={videoOpen} onClose={() => setVideoOpen(false)} maxWidth="md" fullWidth
+                  sx={{
+                    "& .MuiDialog-paper": {
+                      borderRadius: 3,                 
+                      padding: 1,
+                      boxShadow: "0 12px 40px rgba(0,0,0,0.25)",
+                    },
+                    "& .MuiBackdrop-root": {
+                      backgroundColor: "rgba(0,0,0,0.6)",  
+                      backdropFilter: "blur(3px)",          
+                    },
+                  }}>
+                  <EventVideo videoUrl={event.videoUrl} title={event.Title} />
+                </Dialog>
+
+
+
+
+                <div className="od-event-tags" style={{marginTop: "8px"}}>
                   {event.category && (
                     <span className="od-tag" title="event category" data-tooltip>{event.category}</span>
                   )}

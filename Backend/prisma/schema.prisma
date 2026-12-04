@@ -195,6 +195,7 @@ model Event {
   Description      String?
   currentSessionId String?       @unique @db.Uuid
   imageUrl         String?
+  videoUrl         String?
   status           EventStatus?  @default(DRAFTED)
   isDeleted        Boolean       @default(false)
   activeAt         DateTime?

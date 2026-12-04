@@ -452,8 +452,10 @@ export default function MyTickets() {
       <Dialog open={movieDialog} onClose={() => setMovieDialog(false)}>
         <DialogTitle>Booking Cancellation</DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            Cancelling the booking will cancel all the booked tickets. Are you sure you want to
+          <DialogContentText component="div">
+          
+            Cancelling the booking will cancel all the booked tickets. {settings.booking.refundAllowed? `${settings.booking.refundPercentage}% of refund is available on this booking`: "Refund is not allowed on this booking"}
+            Are you sure you want to
             cancel the booking?
           </DialogContentText>
         </DialogContent>
