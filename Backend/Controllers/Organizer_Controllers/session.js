@@ -4,6 +4,7 @@ import {
   assertFound,
   assertOwner,
   sendError,
+  ServiceError,
 } from "../../utils/serviceError.js";
 import {
   validateSessions,
@@ -41,10 +42,18 @@ const createSession = async (req, res) => {
     const sessions = await prisma.$transaction(async (tx) => {
       await assertSlotsFree(tx, validated);
 
+      // a session added to a live event goes live with it; otherwise it stays a draft.
+      // (as a draft inside a live event, its registration would never open)
+      const sessionStatus = ["PUBLISHED", "ACTIVE"].includes(event.status)
+        ? "PUBLISHED"
+        : "DRAFTED";
+
       const created = [];
       for (const v of validated) {
         created.push(
-          await tx.session.create({ data: buildSessionData(eventId, v) }),
+          await tx.session.create({
+            data: { ...buildSessionData(eventId, v), status: sessionStatus },
+          }),
         );
       }
       return created;
@@ -68,7 +77,19 @@ const getSessionsByEventId = async (req, res) => {
     const sessions = await prisma.session.findMany({
       where: { eventId: req.params.eventId },
       orderBy: { startDateTime: "asc" },
-      include: { subVenue: true },
+      include: {
+        subVenue: { include: { venue: true } },
+        // used by the edit page to lock what can no longer change
+        _count: {
+          select: {
+            booking: {
+              where: { status: { in: ["CONFIRMED", "PARTIALLY_CANCELLED"] } },
+            },
+            sessionCategoryPrices: true,
+            sessionSeats: true,
+          },
+        },
+      },
     });
 
     res.status(StatusCodes.OK).json({ sessions, success: true });
@@ -109,6 +130,49 @@ const updateSessionById = async (req, res) => {
     const data = buildSessionUpdateData(req.body, session);
 
     const updated = await prisma.$transaction(async (tx) => {
+      const conflict = (msg) => new ServiceError(msg, StatusCodes.CONFLICT);
+
+      // a session that is over (or cancelled) can't be edited
+      if (session.endDateTime <= new Date() || session.status === "CANCELLED") {
+        throw conflict("This session is over and can't be edited");
+      }
+
+      // compare to the minute, because the form works in minutes
+      const minute = (d) => Math.floor(d.getTime() / 60000);
+      const timeChanged =
+        minute(data.startDateTime) !== minute(session.startDateTime) ||
+        minute(data.endDateTime) !== minute(session.endDateTime);
+      const subVenueChanged =
+        Boolean(data.subVenueId) && data.subVenueId !== session.subVenueId;
+
+      // people have booked this session: its time and sub venue must stay as they are
+      if (timeChanged || subVenueChanged) {
+        const activeBookings = await tx.booking.count({
+          where: {
+            sessionId,
+            status: { in: ["CONFIRMED", "PARTIALLY_CANCELLED"] },
+          },
+        });
+        if (activeBookings > 0) {
+          throw conflict(
+            "This session already has bookings, so its time and sub venue can't be changed",
+          );
+        }
+      }
+
+      // pricing and seats belong to the old sub venue's seat categories
+      if (subVenueChanged) {
+        const [pricing, seats] = await Promise.all([
+          tx.sessionCategoryPrice.count({ where: { sessionId } }),
+          tx.sessionSeat.count({ where: { sessionId } }),
+        ]);
+        if (pricing > 0 || seats > 0) {
+          throw conflict(
+            "Pricing is already set for this session, so it can't be moved to another sub venue",
+          );
+        }
+      }
+
       // only sessions that hold their slot are checked, and never against themselves
       if (SLOT_HOLDING_STATUSES.includes(session.status)) {
         await assertSlotsFree(

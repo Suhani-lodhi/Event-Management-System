@@ -171,8 +171,7 @@ const getSubVenuesByVenueId = async (req, res) => {
   }
 };
 
-// Sub venues of a venue, each marked available or not for ?start=...&end=... (ISO date times).
-// Optional ?excludeSessionId=... when editing a session, so it does not clash with itself.
+
 const getSubVenueAvailability = async (req, res) => {
   try {
     const { start, end, excludeSessionId } = req.query;
