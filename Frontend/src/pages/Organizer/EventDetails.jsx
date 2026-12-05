@@ -112,7 +112,7 @@ export default function EventDetails(){
 
                     <div className="ed-event-top">
                   <h1 title="Title" tooltip>{event.Title}</h1>
-                  <div >
+                  <div className="ed-functions">
                     <span data-tooltip title="Analytics">
                     <FontAwesomeIcon icon={faChartLine} onClick={() => showStatistics(event.id)} style={{cursor: "pointer"}}/></span>
                     <span className={`od-status od-status-${event.status?.toLowerCase()}`} data-tooltip title="Event Status">

@@ -73,7 +73,7 @@ export default function BookingStatsTable({ bookingDetails }) {
         onRowClick={(params) =>   window.open(`/organizer/attendance/${params.row.bookingId}`, "_blank")}
         pageSizeOptions={[5, 10]}
         checkboxSelection
-        sx={{ border: 0 }}
+        sx={{ border: 0, cursor: "pointer" }}
       />
     </Paper>
   );

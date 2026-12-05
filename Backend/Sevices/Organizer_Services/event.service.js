@@ -36,7 +36,7 @@ export const buildEventData = ({ category, genre, Title, Description, settings, 
   category,
   genre,
   Title,
-  Description: Description || null,
+  Description: Description.trim() || null,
   settings: JSON.parse(settings),
   imageUrl: file ? `/uploads/${file.filename}` : null,
   videoUrl: videoUrl? normalizeYoutubeUrl(videoUrl) : null
@@ -55,7 +55,7 @@ export const buildUpdateData = (
   ...(category && { category }),
   ...(genre && { genre }),
   ...(Title && { Title }),
-  ...(Description !== undefined && { Description }),
+  ...(Description !== undefined && { Description: Description.trim() }),
   ...(settings !== undefined && {settings: parseSettings(settings)}),
   ...(file && { imageUrl: `/uploads/${file.filename}` }),
   ...(videoUrl && {videoUrl : normalizeYoutubeUrl(videoUrl)})
