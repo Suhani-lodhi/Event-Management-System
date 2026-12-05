@@ -199,8 +199,14 @@ export default function SessionsTable({ sessions = [], showSessionStatistic}) {
     };
 
 
-    const updated = await updateSessionById(editingId, payload);
-    console.log(Sessions)
+    let updated;
+    try {
+      updated = await updateSessionById(editingId, payload);
+    } catch (err) {
+      toast.error(err.message);
+      return;
+    }
+    
 
     payload = {... payload, subVenue: subVenueDetails[0]}
     console.log("payload---->", payload)    

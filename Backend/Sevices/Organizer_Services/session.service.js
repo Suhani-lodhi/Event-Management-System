@@ -227,8 +227,6 @@ export const getVenueAvailability = async (
   });
 };
 
-// The database constraint (session_no_overlap) is the last line of defence when two
-// organizers save the same slot at the same moment. This turns its error into a normal 409.
 export const toSlotConflict = (err) =>
   /session_no_overlap|exclusion constraint|23P01/i.test(
     `${err?.message ?? ""} ${err?.code ?? ""}`,

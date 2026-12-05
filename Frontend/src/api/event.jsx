@@ -93,7 +93,7 @@ const updateSessionById = async (id, data) => {
         return res.data;
     }
     catch(err){
-        throw new Error("could not edit session")
+        throw seatErr(err, "could not edit session")
     }
 }
 
