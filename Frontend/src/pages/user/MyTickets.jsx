@@ -43,6 +43,7 @@ export default function MyTickets() {
     async function getTickets() {
       try {
         const res = await getTicketsByBookingId(id);
+        console.log(res)
         setTickets(res.tickets ?? []);
         setBooking(res.booking);
         setEvent(res.event);
@@ -171,6 +172,11 @@ export default function MyTickets() {
   const address1 = venue ? [venue.addressLine1, venue.city].filter(Boolean).join(", ") : "";
   const address2 = venue ? [venue.state, venue.country, venue.pincode].filter(Boolean).join(", ") : "";
 
+  let seats = event.category==='MOVIE'? tickets[0].seatName: "";
+  for(let i =1; i<tickets.length; i++){
+    seats = seats + ", "+ tickets[i].seatName;
+  }
+
   return (
     <>
       <div className="my-tickets">
@@ -263,14 +269,31 @@ export default function MyTickets() {
             {subVenue && (
               <div className="info-block">
                 <br />
-                <span className="info-label">Venue</span>
+                <div className="info-address-block">
+
+<div>
+                  <span className="info-label">Venue</span>
                 <p>
                   <strong>{subVenue.subVenueName}</strong>
                   <strong>{venue?.venueName && `, ${venue.venueName}`}</strong>
                 </p>
                 {address1 && <p className="info-muted">{address1}</p>}
                 {address2 && <p className="info-muted">{address2}</p>}
-                <br />
+                </div>
+                 
+                 <br/>
+          
+
+      {  event.category==='MOVIE'  && <div>
+                  <span className="info-label"><strong>Seats</strong></span>
+                  <p>{seats}</p>
+                 </div>
+}
+
+
+
+                </div>
+
 
                 <div
                   style={{

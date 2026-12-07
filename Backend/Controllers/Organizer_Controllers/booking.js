@@ -18,6 +18,10 @@ const getBookingStats = async (req, res) => {
     // }
 
     console.log("booking stats userId---->", userId)
+    console.log("sessionId----->", sessionId);
+    if(sessionId===''){
+      console.log("sessionId is not there")
+    }
 
     const sessionWhere = {
       ...(eventId !== '' ? { eventId } : {}),
@@ -152,7 +156,7 @@ const getBookingStats = async (req, res) => {
 const bookingData = await prisma.booking.findMany({
       where: {
         status: { in: ["CONFIRMED", "PARTIALLY_CANCELLED", "CANCELLED"] },
-         ...(sessionId !== '' ? { id: sessionId } : {}),                                   
+         ...(sessionId !== '' ? { sessionId } : {}),                                   
         session: {
           eventId,                                   
           event: { organizer: { userid: req.user.id } },   

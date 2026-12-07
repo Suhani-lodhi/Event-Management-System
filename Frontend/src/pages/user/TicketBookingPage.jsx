@@ -33,7 +33,7 @@ export default function TicketBookingPage() {
   const navigate = useNavigate();
 
   const [summary, setSummary] = useState(null);
-  const [secondsLeft, setSecondsLeft] = useState(PAYMENT_WINDOW_SECONDS);
+  // const [secondsLeft, setSecondsLeft] = useState(PAYMENT_WINDOW_SECONDS);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [bookedId, setBookedId] = useState(null);   
@@ -63,7 +63,7 @@ export default function TicketBookingPage() {
         : await getMovieBookingSummary({ sessionId, selectedSeats });
 
       setSummary(data);
-        setSecondsLeft(PAYMENT_WINDOW_SECONDS);   
+        // setSecondsLeft(PAYMENT_WINDOW_SECONDS);   
       } catch (err) {
         toast.error(err.message);
         backToSelection();
@@ -76,18 +76,18 @@ export default function TicketBookingPage() {
   }, [sessionId]);
 
 
-  useEffect(() => {
-    if (!summary || bookedId) return;
-    const timer = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [summary, bookedId]);
+  // useEffect(() => {
+  //   if (!summary || bookedId) return;
+  //   const timer = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+  //   return () => clearInterval(timer);
+  // }, [summary, bookedId]);
 
 
-  useEffect(() => {
-    if (!summary || bookedId || paying || secondsLeft > 0) return;
-    toast.error("Payment time expired. Please select your tickets again.");
-    backToSelection();
-  }, [secondsLeft, summary, bookedId, paying]);
+  // useEffect(() => {
+  //   if (!summary || bookedId || paying || secondsLeft > 0) return;
+  //   toast.error("Payment time expired. Please select your tickets again.");
+  //   backToSelection();
+  // }, [secondsLeft, summary, bookedId, paying]);
 
 
 
@@ -105,8 +105,7 @@ export default function TicketBookingPage() {
 
   
   
-  // opens the Razorpay popup for an order the backend created.
-  // `confirm` receives the three Razorpay values and tells the backend to verify and book.
+  
   const openCheckout = (order, confirm) => {
     const rzp = new window.Razorpay({
       key: order.keyId,
@@ -118,6 +117,8 @@ export default function TicketBookingPage() {
 
       // runs only if the payment succeeded
       handler: async (response) => {
+
+        console.log("response---->",response);
         try {
           const data = await confirm({
             razorpay_order_id: response.razorpay_order_id,
@@ -134,11 +135,11 @@ export default function TicketBookingPage() {
         }
       },
 
-      // user closed the popup without paying
+      
       modal: { ondismiss: () => setPaying(false) },
     });
 
-    // bank declined or payment failed
+    
     rzp.on("payment.failed", (r) => {
       toast.error(r.error.description || "Payment failed");
       setPaying(false);
@@ -152,14 +153,13 @@ export default function TicketBookingPage() {
     setPaying(true);
     try {
       if (hasItems) {
-        // ticket categories: backend creates the order, then verifies after payment
+       
         const order = await createPaymentOrder({ sessionId, items });
         openCheckout(order, (rp) =>
           payForBooking({ sessionId, items, ...rp }),
         );
       } else {
-        // movie seats: backend holds the seats and creates the order,
-        // then verifies the payment and books the seats
+        
         const order = await payForMovieTickets({ sessionId, selectedSeats });
         openCheckout(order, (rp) =>
           confirmMovieBooking({ sessionId, selectedSeats, ...rp }),
@@ -167,7 +167,8 @@ export default function TicketBookingPage() {
       }
     } catch (err) {
       toast.error(err.message);
-      setPaying(false);   // no finally: the popup is async, its callbacks reset "paying"
+      console.log("error occured",err);
+      setPaying(false);  
       if (err.status === 409) backToSelection();
     }
   };
@@ -225,9 +226,9 @@ export default function TicketBookingPage() {
       
       <h1>Booking Summary</h1>
 
-      <p className={`hold-timer ${secondsLeft <= 120 ? "urgent" : ""}`}>
+      {/* <p className={`hold-timer ${secondsLeft <= 120 ? "urgent" : ""}`}>
         Complete payment within {formatTime(secondsLeft)}
-      </p>
+      </p> */}
 
       <div className="summary-items">
         {summary.items.map((item) => (
@@ -262,8 +263,11 @@ export default function TicketBookingPage() {
         </span>
       </div>
 
-      <div>
-        <button disabled={paying || secondsLeft === 0} onClick={handlePay}>
+      <div className="action-buttons">
+        {/* <button disabled={paying || secondsLeft === 0} onClick={handlePay}>
+        {paying ? "Processing..." : "Pay now"}
+      </button> */}
+      <button disabled={paying} onClick={handlePay}>
         {paying ? "Processing..." : "Pay now"}
       </button>
       <button onClick={handleCancel}>Cancel</button>

@@ -21,7 +21,7 @@ const DEFAULT_SETTINGS = {
     },
     booking: {
       cancellationAllowed: true,
-      refundAllowed: true,
+      refundAllowed: false,
       refundPercentage: 100
     }
   }
@@ -438,7 +438,7 @@ export default function Step1EventForm({ setStep, setEventId, id, createEvent })
                 Ticket cancellation allowed?
               </label>
 
-              <label>
+             { settings.booking.cancellationAllowed && <label>
                 <input type='checkbox'
                   checked={settings.booking.refundAllowed}
                   onChange={(e) =>
@@ -447,9 +447,9 @@ export default function Step1EventForm({ setStep, setEventId, id, createEvent })
                 />
                 Refund available?
               </label>
-
+}
               {
-                settings.booking.refundAllowed && (
+                settings.booking.refundAllowed && settings.booking.cancellationAllowed && (
                   <div className="form-group">
                     <label>Refund Percentage</label>
 

@@ -21,8 +21,7 @@ const getSessionCategoryPricing = async (req, res) => {
   }
 };
 
-// Body: { categories: [{ seatCategoryId, alias?, price, seatsForSale? }] }
-// Replaces the session's pricing. Categories left out are not sold.
+
 const setSessionCategoryPricing = async (req, res) => {
   try {
     const { sessionId } = req.params;

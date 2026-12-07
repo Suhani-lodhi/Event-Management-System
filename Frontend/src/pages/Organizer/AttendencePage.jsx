@@ -257,8 +257,8 @@ export default function MyTickets(){
       </>}
        {/* <Button onClick={handleMarkAttendance} className="attendance-btn">Mark Attendance</Button> */}
 
-       <p  onClick={handleClickOpen} className="attendance-btn" ><u><b>Click here to mark attendence.</b></u></p>
-    </div>
+{  booking.status !== 'CANCELLED'  && <p  onClick={handleClickOpen} className="attendance-btn" ><u><b>Click here to mark attendence.</b></u></p>
+}    </div>
 
 
       <Dialog

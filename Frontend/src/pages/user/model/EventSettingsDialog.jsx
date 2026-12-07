@@ -22,6 +22,7 @@ export default function EventSettingsDialog({entry, eventRules}) {
 
   const handleClickOpen = () => {
     setOpen(true);
+    console.log(entry, eventRules)
   };
 
   const handleClose = () => {
@@ -86,9 +87,9 @@ export default function EventSettingsDialog({entry, eventRules}) {
     <ListItem>
       <ListItemText primary={`Ticket not required below age of ${entry.ticketRequiredAboveAge} years.`}/>
     </ListItem>
-    <ListItem>
+   {!entry.reEntryAllowed && <ListItem>
       <ListItemText primary={!entry.reEntryAllowed && "Re-entry is not allowed."}/>
-    </ListItem>
+    </ListItem>}
 
     <ListItem >
       
@@ -103,9 +104,9 @@ export default function EventSettingsDialog({entry, eventRules}) {
                 <ListItemText primary={eventRules.outsideFoodAllowed ? "You can enjoy the event with your own food": "Food from outside is not allowed"} />
    </ListItem>
     
-    <ListItem>
-                <ListItemText primary={eventRules.smokingAllowed ? "": "Smoking is not allowed"} />
-    </ListItem>
+    {!eventRules.smokingAllowed && <ListItem>
+                <ListItemText primary={!eventRules.smokingAllowed && "Smoking is not allowed"} />
+    </ListItem>}
        
     
     </List>
