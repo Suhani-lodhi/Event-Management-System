@@ -157,7 +157,7 @@
 .qr-box{
   display: flex;
   background-color: #fff;
-  width: 500px;
+  max-width: 500px;
   padding: 10px;
   border-radius: 14px;
   border: 1px solid var(--color-blush-light);
@@ -172,7 +172,12 @@
   
 }
 
-@media (max-width: 640px) {
+ .qr-box img{
+     width: 200px;
+     height: 200px;
+  }
+
+@media (max-width: 730px) {
   .tickets-info-card {
     flex-direction: column;
   }
@@ -183,5 +188,25 @@
   }
   .info-footer {
     gap: 18px;
+  }
+
+  .qr-box{
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  
+  .info-address-block{
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+  }
+}
+
+@media(max-width: 640px){
+  .info-address-block{
+    flex-direction: column;
+    gap: 10px
   }
 }

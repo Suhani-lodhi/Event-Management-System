@@ -105,8 +105,7 @@ export default function TicketBookingPage() {
 
   
   
-  // opens the Razorpay popup for an order the backend created.
-  // `confirm` receives the three Razorpay values and tells the backend to verify and book.
+  
   const openCheckout = (order, confirm) => {
     const rzp = new window.Razorpay({
       key: order.keyId,
@@ -136,11 +135,11 @@ export default function TicketBookingPage() {
         }
       },
 
-      // user closed the popup without paying
+      
       modal: { ondismiss: () => setPaying(false) },
     });
 
-    // bank declined or payment failed
+    
     rzp.on("payment.failed", (r) => {
       toast.error(r.error.description || "Payment failed");
       setPaying(false);
@@ -154,14 +153,13 @@ export default function TicketBookingPage() {
     setPaying(true);
     try {
       if (hasItems) {
-        // ticket categories: backend creates the order, then verifies after payment
+       
         const order = await createPaymentOrder({ sessionId, items });
         openCheckout(order, (rp) =>
           payForBooking({ sessionId, items, ...rp }),
         );
       } else {
-        // movie seats: backend holds the seats and creates the order,
-        // then verifies the payment and books the seats
+        
         const order = await payForMovieTickets({ sessionId, selectedSeats });
         openCheckout(order, (rp) =>
           confirmMovieBooking({ sessionId, selectedSeats, ...rp }),
@@ -170,7 +168,7 @@ export default function TicketBookingPage() {
     } catch (err) {
       toast.error(err.message);
       console.log("error occured",err);
-      setPaying(false);   // no finally: the popup is async, its callbacks reset "paying"
+      setPaying(false);  
       if (err.status === 409) backToSelection();
     }
   };
@@ -265,7 +263,7 @@ export default function TicketBookingPage() {
         </span>
       </div>
 
-      <div>
+      <div className="action-buttons">
         {/* <button disabled={paying || secondsLeft === 0} onClick={handlePay}>
         {paying ? "Processing..." : "Pay now"}
       </button> */}

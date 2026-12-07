@@ -152,7 +152,7 @@
 }
 
 
-@media (max-width: 600px) {
+@media (max-width: 730px) {
   .booking-card {
     flex-direction: column;
   }

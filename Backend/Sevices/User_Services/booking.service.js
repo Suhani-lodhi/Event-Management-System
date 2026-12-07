@@ -561,6 +561,18 @@ export const getTicketsService = async (userId, bookingId) => {
               },
             },
           },
+          sessionSeat: {
+            select : {
+              id: true,
+              seatDetail: {
+                select: {
+                  id: true,
+                  RowName: true,
+                  columnName: true
+                }
+              }
+            }
+          }
         },
       },
     },
@@ -569,6 +581,9 @@ export const getTicketsService = async (userId, bookingId) => {
   const bookingQrCode = await QRCode.toDataURL(
     `http://localhost:5173/organizer/attendance/${booking.id}`,
   );
+
+  const isMovie = booking.session.event.category === 'MOVIE';
+
 
   return {
     booking: {
@@ -598,6 +613,7 @@ export const getTicketsService = async (userId, bookingId) => {
       categoryName: t.sessionCategoryPrice.seatCategory?.categoryName,
       categoryDetail: t.sessionCategoryPrice.seatCategory?.categoryDetail,
       sessionCategoryPriceId: t.sessionCategoryPrice.id,
+      seatName: isMovie? t.sessionSeat.seatDetail.RowName+t.sessionSeat.seatDetail.columnName: null
     })),
     ticketSummary: groupTicketsByCategory(booking.ticket),
     refundSummary: sumRefunds(booking.cancellation),
