@@ -48,7 +48,7 @@ export default function OrganizerDashboard() {
       await fetchEvents()
       toast.success("Event deleted successfully");
     }
-    else{
+    else {
       toast.error("Something went erong")
     }
   }
@@ -72,12 +72,12 @@ export default function OrganizerDashboard() {
   // called after the server accepted a new event status.
   // Draft and Closed also close registration on the server, so mirror that here.
   async function handleStatusChange() {
-  await fetchEvents();
-}
+    await fetchEvents();
+  }
 
-  function showStatistics(eventId){
+  function showStatistics(eventId) {
     navigate('/dashboard/bookingStats', {
-      state: {eventId}
+      state: { eventId }
     })
   }
 
@@ -106,13 +106,13 @@ export default function OrganizerDashboard() {
 
         <div>
           <select onChange={(e) => setFilter(e.target.value)} value={filter}>
-  <option value="all">All</option>
-  <option value="DRAFTED">Draft</option>
-  <option value="PUBLISHED">Published</option>
-  <option value="ACTIVE">Active</option>
-  <option value="CLOSED">Closed</option>
-  <option value="CANCELLED">Cancelled</option>
-</select>
+            <option value="all">All</option>
+            <option value="DRAFTED">Draft</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="ACTIVE">Active</option>
+            <option value="CLOSED">Closed</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
         </div>
 
 
@@ -131,84 +131,87 @@ export default function OrganizerDashboard() {
                 event.sessions?.filter((s) => s.registrationStatus === "OPEN").length ?? 0;
 
               return (
-              <div className="od-event-card" key={event.id}  >
-                
-                <div className="od-event-image">
-  {event.imageUrl ? (
-    <img
-      src={getImageSrc(event.imageUrl)}
-      alt={event.Title}
-      loading="lazy"
-      onError={(e) => {
-        e.currentTarget.style.display = "none"; // hide broken image
-      }}
-    />
-  ) : (
-    <div className="od-image-placeholder">No image</div>
-  )}
-</div>
+                <div className="od-event-card" key={event.id}  >
+
+                  <div className="od-event-image">
+                    {event.imageUrl ? (
+                      <img
+                        src={getImageSrc(event.imageUrl)}
+                        alt={event.Title}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none"; // hide broken image
+                        }}
+                      />
+                    ) : (
+                      <div className="od-image-placeholder">No image</div>
+                    )}
+                  </div>
 
 
 
 
-                <div className="od-event-main">
-                  <div className="od-event-top">
-                    <div>
-                      <h3>{event.Title}</h3>
-                      <span className={`od-status od-status-${event.status?.toLowerCase()}`} title="Event Status"  data-tooltip>
-                        {event.status}
-                      </span>
-                    </div>
-                    <div className='od-icon'>
+                  <div className="od-event-main">
+                    <div className="od-event-top">
+                      <div>
+                        <h3>{event.Title}</h3>
+                        <span className={`od-status od-status-${event.status?.toLowerCase()}`} title="Event Status" data-tooltip>
+                          {event.status}
+                        </span>
+                      </div>
+                      <div className='od-icon'>
 
-                      <span title="View Details" data-tooltip>
-                        <FontAwesomeIcon
-                          icon={faEye}
-                          onClick={() => navigate('/dashboard/event/' + event.id)}
-                          className='od-icon-element'
-                        />
-                      </span>
-                      {event.status !== 'ACTIVE' && (
-                        <span title="Delete Event" data-tooltip>
+                        <span title="View Details" data-tooltip>
                           <FontAwesomeIcon
-                            icon={faTrash}
-                            style={{ color: "#5d5c5c" }}
-                            onClick={() => handleDeleteClick(event.id)}
+                            icon={faEye}
+                            onClick={() => navigate('/dashboard/event/' + event.id)}
+                            className='od-icon-element'
                           />
                         </span>
-                      )}
-                      <span title="View Analytics">
-                        <FontAwesomeIcon icon={faChartLine} onClick={() => showStatistics(event.id)} />
-                      </span>
+                        {event.status !== 'ACTIVE' && (
+                          <span title="Delete Event" data-tooltip>
+                            <FontAwesomeIcon
+                              icon={faTrash}
+                              style={{ color: "#5d5c5c" }}
+                              onClick={() => handleDeleteClick(event.id)}
+                            />
+                          </span>
+                        )}
+                        <span title="View Analytics">
+                          <FontAwesomeIcon icon={faChartLine} onClick={() => showStatistics(event.id)} />
+                        </span>
+                      </div>
                     </div>
+
+                    <p className="od-event-description">{event.Description}</p>
+
+                    <div className="od-event-tags">
+                      {event.category && (
+                        <span className="od-tag">{event.category}</span>
+                      )}
+                      {event.genre && (
+                        <span className='od-ntag'>{event.genre}</span>
+                      )}
+                    </div>
+
+
+
+
+                    <EventStatusToggle
+                      eventId={event.id}
+                      status={event.status ?? "DRAFTED"}
+                      activeAt={event.activeAt}
+                      onChange={handleStatusChange}
+                    />
+
+                    {event.status === "ACTIVE" && sessionCount > 0 && (
+                      <p className="st-note">
+                        Registration open for {openCount} of {sessionCount} session{sessionCount > 1 ? "s" : ""}
+                      </p>
+                    )}
                   </div>
 
-                  <p className="od-event-description">{event.Description}</p>
-
-                  <div className="od-event-tags">
-                    {event.category && (
-                      <span className="od-tag">{event.category}</span>
-                    )}
-                    {event.genre && (
-                      <span className='od-ntag'>{event.genre}</span>
-                    )}
-                  </div>
-
-                  <EventStatusToggle
-  eventId={event.id}
-  status={event.status ?? "DRAFTED"}
-  activeAt={event.activeAt}
-  onChange={handleStatusChange}
-/>
-
-                  {event.status === "ACTIVE" && sessionCount > 0 && (
-  <p className="st-note">
-    Registration open for {openCount} of {sessionCount} session{sessionCount > 1 ? "s" : ""}
-  </p>
-)}
                 </div>
-
-              </div>
               );
             })}
           </div>

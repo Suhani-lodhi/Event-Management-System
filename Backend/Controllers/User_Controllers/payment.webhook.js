@@ -8,7 +8,7 @@ export const razorpayWebhook = async (req, res) => {
   if (!Buffer.isBuffer(req.body))
     return res.status(400).json({ message: "Invalid body" });
   if (!verifyWebhookSignature(req.body, signature)) {
-    // req.body is a raw Buffer here
+    
     return res.status(400).send("Invalid signature");
   }
 
@@ -23,7 +23,7 @@ export const razorpayWebhook = async (req, res) => {
     }
   }
 
-  // Razorpay tells us when a refund finishes or fails
+  
   if (event.event === "refund.processed" || event.event === "refund.failed") {
     try {
       await handleRefundWebhook(event.event, event.payload.refund.entity);
@@ -32,5 +32,5 @@ export const razorpayWebhook = async (req, res) => {
     }
   }
 
-  res.status(200).send("ok"); // always 200, or Razorpay keeps retrying
+  res.status(200).send("ok"); 
 };

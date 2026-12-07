@@ -38,12 +38,9 @@ const createSession = async (req, res) => {
     });
     assertSubVenuesFound(count, subVenueIds);
 
-    // check and save in one transaction, so nobody can take the slot in between
     const sessions = await prisma.$transaction(async (tx) => {
       await assertSlotsFree(tx, validated);
 
-      // a session added to a live event goes live with it; otherwise it stays a draft.
-      // (as a draft inside a live event, its registration would never open)
       const sessionStatus = ["PUBLISHED", "ACTIVE"].includes(event.status)
         ? "PUBLISHED"
         : "DRAFTED";
@@ -79,7 +76,6 @@ const getSessionsByEventId = async (req, res) => {
       orderBy: { startDateTime: "asc" },
       include: {
         subVenue: { include: { venue: true } },
-        // used by the edit page to lock what can no longer change
         _count: {
           select: {
             booking: {
@@ -132,12 +128,10 @@ const updateSessionById = async (req, res) => {
     const updated = await prisma.$transaction(async (tx) => {
       const conflict = (msg) => new ServiceError(msg, StatusCodes.CONFLICT);
 
-      // a session that is over (or cancelled) can't be edited
       if (session.endDateTime <= new Date() || session.status === "CANCELLED") {
         throw conflict("This session is over and can't be edited");
       }
 
-      // compare to the minute, because the form works in minutes
       const minute = (d) => Math.floor(d.getTime() / 60000);
       const timeChanged =
         minute(data.startDateTime) !== minute(session.startDateTime) ||
@@ -145,7 +139,6 @@ const updateSessionById = async (req, res) => {
       const subVenueChanged =
         Boolean(data.subVenueId) && data.subVenueId !== session.subVenueId;
 
-      // people have booked this session: its time and sub venue must stay as they are
       if (timeChanged || subVenueChanged) {
         const activeBookings = await tx.booking.count({
           where: {
@@ -160,7 +153,6 @@ const updateSessionById = async (req, res) => {
         }
       }
 
-      // pricing and seats belong to the old sub venue's seat categories
       if (subVenueChanged) {
         const [pricing, seats] = await Promise.all([
           tx.sessionCategoryPrice.count({ where: { sessionId } }),
@@ -173,7 +165,6 @@ const updateSessionById = async (req, res) => {
         }
       }
 
-      // only sessions that hold their slot are checked, and never against themselves
       if (SLOT_HOLDING_STATUSES.includes(session.status)) {
         await assertSlotsFree(
           tx,

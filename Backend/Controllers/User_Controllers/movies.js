@@ -341,8 +341,7 @@ const getMovieSummary = async (req, res) => {
   }
 };
 
-// "Pay now" for movie seats: holds the seats and creates the Razorpay order.
-// Returns { orderId, amount, currency, keyId } for the Razorpay popup.
+
 const payForMovieSeats = async (req, res) => {
   try {
     const data = await createMoviePaymentOrderService(req.user.id, req.body);
@@ -353,8 +352,7 @@ const payForMovieSeats = async (req, res) => {
   }
 };
 
-// After the Razorpay popup succeeds: verifies the payment signature and books the seats.
-// Body: { sessionId, selectedSeats, razorpay_order_id, razorpay_payment_id, razorpay_signature }
+
 const confirmMovieBooking = async (req, res) => {
   try {
     const data = await payForBookingService(req.user.id, req.body);
@@ -364,8 +362,7 @@ const confirmMovieBooking = async (req, res) => {
   }
 };
 
-// Cancels the booking (all active tickets, or the ticketIds sent in the body),
-// frees the seats and starts the Razorpay refund. Same service as event bookings.
+
 const cancelMovieBooking = async (req, res) => {
   try {
     const { ticketIds } = req.body ?? {};

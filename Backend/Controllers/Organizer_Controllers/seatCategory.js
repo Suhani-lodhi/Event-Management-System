@@ -14,7 +14,6 @@ import {
   assertNotPriced,
 } from "../../Sevices/seatCategory.service.js";
 
-// db helper: recalculates count and capacity of a subvenue
 const updateSubVenueTotals = async (tx, subVenueId) => {
   const { _count, _sum } = await tx.seatCategory.aggregate({
     where: { subVenueId },
@@ -27,7 +26,6 @@ const updateSubVenueTotals = async (tx, subVenueId) => {
   });
 };
 
-// db helper: loads a category and checks the user owns its venue
 const loadOwnCategory = async (categoryId, userId) => {
   const category = await prisma.seatCategory.findUnique({
     where: { id: categoryId },
