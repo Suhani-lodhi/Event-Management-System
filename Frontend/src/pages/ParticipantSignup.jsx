@@ -22,7 +22,12 @@ export default function ParticipantSignup() {
 const handleSubmit = async (e) => {
   e.preventDefault();
   setError('');
-  setLoading(true);
+  if(form.firstName.trim()===''||form.lastName.trim()===''||form.password.trim()===''){
+    setError("Please enter valid values")
+    return;
+  }
+    setLoading(true);
+
   try {
     const res = await signupParticipant(form);
       navigate('/verify-otp', { state: { email: res.data.email ?? form.email } });

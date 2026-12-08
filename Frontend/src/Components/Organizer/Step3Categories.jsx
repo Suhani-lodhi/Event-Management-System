@@ -91,6 +91,10 @@ export default function Step3Pricing({ eventId, step }) {
 
   const changeRow = (sessionId, index, e, categories) => {
     const { name, value } = e.target;
+    // if(name==='price'&& value<=0){
+    //        toast.error("Price for the category must be greater than 0. Set the valid pricing")
+    //        return;
+    // }
     updateRows(sessionId, (rows) =>
       rows.map((r, i) => {
         if (i !== index) return r;
@@ -242,7 +246,7 @@ export default function Step3Pricing({ eventId, step }) {
                         id={`price-${session.id}-${rowIndex}`}
                         name="price"
                         type="number"
-                        min="0"
+                        min="1"
                         step="any"
                         value={row.price}
                         placeholder="Price per seat"

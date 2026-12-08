@@ -654,6 +654,10 @@ export const createPaymentOrderService = async (
   };
 };
 
+
+
+
+
 // Movie seats: hold the seats, then create the Razorpay order for them.
 // (This is what the "Pay now" button calls for movies.)
 export const createMoviePaymentOrderService = async (
@@ -798,7 +802,6 @@ export const confirmPayment = async (orderId, paymentId) => {
             items: pending.items,
           });
 
-      // price changed since the order was created?
       if (Math.round(Number(booked.totalAmount) * 100) !== pending.amount) {
         throw conflict("Ticket price changed. Please try again.");
       }
@@ -812,9 +815,7 @@ export const confirmPayment = async (orderId, paymentId) => {
   } catch (err) {
     console.error("confirmPayment inner error:", err);
 
-    // sold out / price changed / registration closed etc.: money was taken, so refund it
     if (err instanceof ServiceError) {
-      // movie seats were held for this payment: let other people book them again
       if (isMovie) {
         await releaseMovieSeats(
           pending.items.seatIds,
@@ -829,15 +830,13 @@ export const confirmPayment = async (orderId, paymentId) => {
           data: { status: "REFUNDED" },
         });
       } catch (refundErr) {
-        // don't hide the real reason; this payment needs a manual refund
         console.error("REFUND FAILED, refund manually:", paymentId, refundErr);
       }
       throw conflict(`${err.message}. Your payment will be refunded.`);
     }
-    throw err; // real bug (DB down etc.): don't refund blindly
+    throw err; 
   }
 
-  // the other request (browser or webhook) booked it first
   if (!result) {
     const again = await prisma.paymentOrder.findUnique({ where: { orderId } });
     return { message: "Booking confirmed", bookingId: again.bookingId };
@@ -869,3 +868,130 @@ export const payForBookingService = async (userId, body = {}) => {
 
   return confirmPayment(razorpay_order_id, razorpay_payment_id);
 };
+
+
+// const isMovieItems = (items) =>
+//   Boolean(items) && !Array.isArray(items) && items.type === "MOVIE";
+
+// // movie orders keep seats in `items`; ticket orders keep a list of categories
+// const bookOrder = (tx, { userId, sessionId, items }) =>
+//   isMovieItems(items)
+//     ? bookMovieSeats(tx, {
+//         userId,
+//         sessionId,
+//         seatIds: items.seatIds,
+//         lockedUntil: items.lockedUntil,
+//       })
+//     : bookTickets(tx, { userId, sessionId, items });
+
+// const releaseSeatsIfMovie = async (items) => {
+//   if (!isMovieItems(items)) return;
+//   await releaseMovieSeats(items.seatIds, items.lockedUntil).catch((e) =>
+//     console.error("seat release failed:", e),
+//   );
+// };
+
+// const emailBooking = (booked) => {
+//   sendBookingEmail(booked).catch((e) =>
+//     console.error("booking email failed:", e),
+//   );
+// };
+
+// export const confirmFreeBooking = async ({ userId, sessionId, items }) => {
+//   let booked;
+//   try {
+//     booked = await prisma.$transaction(async (tx) => {
+//       const result = await bookOrder(tx, { userId, sessionId, items });
+//       if (Number(result.totalAmount) !== 0) {
+//         throw conflict("Ticket price changed. Please try again.");
+//       }
+//       return result;
+//     });
+//   } catch (err) {
+//     if (err instanceof ServiceError) await releaseSeatsIfMovie(items);
+//     throw err;
+//   }
+
+//   emailBooking(booked);
+//   return { free: true, message: "Booking confirmed", bookingId: booked.bookingId };
+// };
+
+// export const confirmPayment = async (orderId, paymentId) => {
+//   const pending = await prisma.paymentOrder.findUnique({ where: { orderId } });
+//   assertFound(pending, "Order not found");
+
+//   if (pending.status === "PAID") {
+//     return { message: "Booking confirmed", bookingId: pending.bookingId };
+//   }
+//   if (pending.status === "REFUNDED") {
+//     throw conflict("This payment was refunded");
+//   }
+
+//   let result;
+//   try {
+//     result = await prisma.$transaction(async (tx) => {
+//       // claim the order; if someone else already did, count is 0
+//       const claimed = await tx.paymentOrder.updateMany({
+//         where: { orderId, status: "CREATED" },
+//         data: { status: "PAID", paymentId },
+//       });
+//       if (claimed.count === 0) return null;
+
+//       const booked = await bookOrder(tx, pending);
+
+//       if (Math.round(Number(booked.totalAmount) * 100) !== pending.amount) {
+//         throw conflict("Ticket price changed. Please try again.");
+//       }
+
+//       await tx.paymentOrder.update({
+//         where: { orderId },
+//         data: { bookingId: booked.bookingId },
+//       });
+//       return booked;
+//     });
+//   } catch (err) {
+//     console.error("confirmPayment inner error:", err);
+//     if (!(err instanceof ServiceError)) throw err;
+
+//     await releaseSeatsIfMovie(pending.items);
+//     try {
+//       await razorpay.payments.refund(paymentId, { amount: pending.amount });
+//       await prisma.paymentOrder.update({
+//         where: { orderId },
+//         data: { status: "REFUNDED" },
+//       });
+//     } catch (refundErr) {
+//       console.error("REFUND FAILED, refund manually:", paymentId, refundErr);
+//     }
+//     throw conflict(`${err.message}. Your payment will be refunded.`);
+//   }
+
+//   if (!result) {
+//     const again = await prisma.paymentOrder.findUnique({ where: { orderId } });
+//     return { message: "Booking confirmed", bookingId: again.bookingId };
+//   }
+
+//   emailBooking(result);
+//   return { message: "Booking confirmed", bookingId: result.bookingId };
+// };
+
+// export const payForBookingService = async (userId, body = {}) => {
+//   const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
+
+//   const ok = verifySignature({
+//     orderId: razorpay_order_id,
+//     paymentId: razorpay_payment_id,
+//     signature: razorpay_signature,
+//   });
+//   if (!ok) throw bad("Payment verification failed");
+
+//   const pending = await prisma.paymentOrder.findUnique({
+//     where: { orderId: razorpay_order_id },
+//   });
+//   assertFound(pending, "Order not found");
+//   if (pending.userId !== userId) {
+//     throw new ServiceError("Invalid order", StatusCodes.FORBIDDEN);
+//   }
+
+//   return confirmPayment(razorpay_order_id, razorpay_payment_id);
+// };
