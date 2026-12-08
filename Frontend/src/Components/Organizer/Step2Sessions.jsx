@@ -111,8 +111,7 @@ useEffect(()=>{
 },[props.createEvent])
 
 
-// Asks the backend which sub venues of this session's venue are free in its time slot.
-// If the chosen sub venue is no longer free, it is cleared.
+
 async function refreshAvailability(id) {
   const s = sessionsRef.current.find((x) => x.id === id);
   if (!s || !s.venueId) return;

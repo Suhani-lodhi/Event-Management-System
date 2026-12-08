@@ -109,6 +109,16 @@ const deleteSessionById = async (id) =>{
     
 }
 
+// const cancelSessionById = async (id) =>{
+//     try{
+//         const res= await axiosInstance.patch(`organizer/cancelSession/${id}`);
+//         return res.data;
+//     }
+//     catch(err){
+//         throw new Error("could not cancel session")
+//     }
+// }
+
 
 // venue
 

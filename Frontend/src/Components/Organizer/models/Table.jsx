@@ -19,17 +19,23 @@ import { toast } from 'react-toastify';
 import { RegistrationSwitch } from '../StatusToggles';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChartLine } from '@fortawesome/free-solid-svg-icons';
+import TableSortLabel from '@mui/material/TableSortLabel';
+
+
+const toTime = (v) => (v ? new Date(v).getTime() : null);
+
 
 const columns = [
-  { id: 'index', label: '#', minWidth: 50 },
-  { id: 'startDateTime', label: 'Start', minWidth: 200, format: formatDateTime, editType: 'datetime' },
-  { id: 'endDateTime', label: 'End', minWidth: 200, format: formatDateTime, editType: 'datetime' },
-  { id: 'regStartdateTime', label: 'Reg. Opens', minWidth: 200, format: formatDateTime, editType: 'datetime' },
-  { id: 'regEndDateTime', label: 'Reg. Closes', minWidth: 200, format: formatDateTime, editType: 'datetime' },
+  { id: 'index', label: '', minWidth: 50 },
+  { id: 'startDateTime', label: 'Start', minWidth: 150, format: formatDateTime, editType: 'datetime'},
+  { id: 'endDateTime', label: 'End', minWidth: 150, format: formatDateTime, editType: 'datetime' },
+  { id: 'regStartdateTime', label: 'Reg. Opens', minWidth: 150, format: formatDateTime, editType: 'datetime' },
+  { id: 'regEndDateTime', label: 'Reg. Closes', minWidth: 150, format: formatDateTime, editType: 'datetime' },
+  {id: "status", label: 'Status', minWidth: 130},
   { id: 'venueId', label: 'Venue', minWidth: 160, editType: 'venueSelect' },
   { id: 'subVenueId', label: 'Sub-Venue', minWidth: 160, editType: 'subVenueSelect' },
   { id: 'registrationStatus', label: 'Registration', minWidth: 230 },
-  { id: 'actions', label: 'Actions', minWidth: 170 },
+  { id: 'actions', label: 'Actions', minWidth: 140 },
 ];
 
 function formatDateTime(value) {
@@ -144,6 +150,7 @@ export default function SessionsTable({ sessions = [], showSessionStatistic}) {
       subVenueId: session.subVenueId ?? '',
     });
 
+   
 
 
     await fetchSubVenuesForVenue(currentVenueId);
@@ -312,6 +319,17 @@ export default function SessionsTable({ sessions = [], showSessionStatistic}) {
     );
   }
 
+  // async function handleSessionCancel(id){
+  //   try{
+  //     const data = await cancelSessionById(id);
+  //     toast.success("Session cancelled successfully");
+  //   }
+  //   catch(err){
+  //    const msg = err?.response?.data?.message;
+  //   toast.error(msg);
+  //   }
+  // }
+
   function handleDeleteClick(id) {
     setSessionToDelete(id);
     setDialogOpen(true);
@@ -442,7 +460,9 @@ export default function SessionsTable({ sessions = [], showSessionStatistic}) {
                                     </>
                                   ) : (
                                     <>
-                                      <Button
+                                    
+                                      {session.status==='DRAFTED'?
+                                      <><Button
                                         size="small"
                                         variant="outlined"
                                         onClick={() => startEdit(session)}
@@ -456,7 +476,17 @@ export default function SessionsTable({ sessions = [], showSessionStatistic}) {
                                         onClick={() => handleDeleteClick(session.id)}
                                       >
                                         Delete
-                                      </Button>
+                                      </Button></>: <p>--</p>}
+                                      {/* {(session.status==='PUBLISHED' || session.status==='ACTIVE')&&<Button
+                                        size="small"
+                                        variant="outlined"
+                                        color="error"
+                                        onClick={() => handleSessionCancel(session.id)}
+                                      >
+                                        Cancel Session
+                                      </Button>} */}
+
+                                     
                                     </>
                                   )}
                                 </Stack>
