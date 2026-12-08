@@ -19,14 +19,14 @@ export default function EventVideo({ videoUrl, title }) {
           loading="lazy"
         />
       </div>
-      <a
+      {/* <a
         className="videoFallback"
         href={videoUrl}
         target="_blank"
         rel="noopener noreferrer"
       >
         Can't play it? Watch on YouTube
-      </a>
+      </a> */}
     </>
   );
 }
