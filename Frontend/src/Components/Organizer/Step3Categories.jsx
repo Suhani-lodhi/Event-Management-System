@@ -91,10 +91,10 @@ export default function Step3Pricing({ eventId, step }) {
 
   const changeRow = (sessionId, index, e, categories) => {
     const { name, value } = e.target;
-    // if(name==='price'&& value<=0){
-    //        toast.error("Price for the category must be greater than 0. Set the valid pricing")
-    //        return;
-    // }
+    if(name==='price'&& value<=0){
+           toast.error("Price for the category must be greater than 0. Set the valid pricing")
+           return;
+    }
     updateRows(sessionId, (rows) =>
       rows.map((r, i) => {
         if (i !== index) return r;
@@ -112,6 +112,13 @@ export default function Step3Pricing({ eventId, step }) {
 
   async function handleSave(session, categories) {
     const rows = rowsBySession[session.id] ?? [];
+    rows.map((row)=>{
+      if(Number(row.price) <= 0){
+        toast.error("Price for the category must be greater than 0. Set the valid pricing")
+        console.log("free event")
+        return;
+      }
+    })
     const error = validatePricingRows(rows, categories);
     if (error) {
       toast.error(error);
@@ -280,7 +287,7 @@ export default function Step3Pricing({ eventId, step }) {
             <button
               type="button"
               onClick={() => handleSave(session, categories)}
-              disabled={savingId === session.id || categories.length === 0}
+              disabled={savingId === session.id || categories.length === 0 || rows.length === 0}
             >
               {savingId === session.id ? "Saving..." : "Save Pricing"}
             </button>
