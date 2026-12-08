@@ -52,6 +52,8 @@ function SessionCard({ session, index, venues, onSaved }) {
     (session._count?.sessionSeats ?? 0) > 0;
   const isOver =
     new Date(session.endDateTime) <= new Date() || session.status === "CANCELLED";
+  // only draft sessions can be edited; once published they are locked
+  const isDraft = session.status === "DRAFTED";
   const timeLocked = activeBookings > 0;
   const venueLocked = activeBookings > 0 || hasPricing;
 
@@ -326,13 +328,16 @@ function SessionCard({ session, index, venues, onSaved }) {
       {isOver && (
         <p style={noteStyle}>This session is over, so it can't be edited.</p>
       )}
-      {!isOver && timeLocked && (
+      {!isOver && !isDraft && (
+        <p style={noteStyle}>This session is published, so it can't be edited.</p>
+      )}
+      {!isOver && isDraft && timeLocked && (
         <p style={noteStyle}>
           This session has active bookings, so its time and sub venue can't be changed.
           You can still change the registration dates.
         </p>
       )}
-      {!isOver && !timeLocked && hasPricing && (
+      {!isOver && isDraft && !timeLocked && hasPricing && (
         <p style={noteStyle}>
           Pricing is already set for this session, so it can't be moved to another
           sub venue. You can still change its time and registration dates.
@@ -341,9 +346,11 @@ function SessionCard({ session, index, venues, onSaved }) {
 
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
         {!editing ? (
-          <button type="button" onClick={startEdit} disabled={isOver}>
-            Edit
-          </button>
+          isDraft && !isOver && (
+            <button type="button" onClick={startEdit}>
+              Edit
+            </button>
+          )
         ) : (
           <>
             <button type="button" onClick={save} disabled={saving || clash}>

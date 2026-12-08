@@ -4,12 +4,15 @@ import '../Organizer/styles/CreateEvents.css'
 import Step2Session from "../../Components/Organizer/Step2Sessions";
 import EditSessions from "../../Components/Organizer/EditSessions";
 import Step3Pricing from "../../Components/Organizer/Step3Categories";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
 export default function CreateEvents({addSession, createEvent}) {
 
     const {id} = useParams();
     const isEditMode = Boolean(id);
+    const navigate = useNavigate();
     // "Edit event" shows the saved sessions; the add sessions page and creating an event keep the old form
     const editExisting = isEditMode && !addSession;
     const [step, setStep] = useState(addSession && !createEvent ? 2 : 1);
@@ -28,6 +31,17 @@ export default function CreateEvents({addSession, createEvent}) {
     return (
         <>
             <div className="ce-header">
+
+    <div className="ce-back-row">
+    <button
+      type="button"
+      className="ce-back-dashboard"
+      onClick={() => navigate("/dashboard")}
+    >
+      <FontAwesomeIcon icon={faArrowLeft} className="ce-back-icon" />
+      Back to Dashboard
+    </button>
+    </div>
 
   <div className="ce-steps">
     <span className={step === 1 ? "active" : ""} onClick={() => setStep(1)}>
