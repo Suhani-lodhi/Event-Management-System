@@ -207,6 +207,12 @@ const deleteSessionById = async (req, res) => {
       "not authorized to delete this session",
     );
 
+    console.log(session)
+
+    if(session.status!=='DRAFTED'){
+       res.status(StatusCodes.BAD_REQUEST).json({msg: "Only draft sessions can be deleted"});
+    }
+
     await prisma.session.delete({ where: { id: sessionId } });
 
     res.status(StatusCodes.OK).json({
@@ -218,10 +224,52 @@ const deleteSessionById = async (req, res) => {
   }
 };
 
+// const cancelSessionById = async (req, res) =>{
+//   try {
+//     const { sessionId } = req.params;
+
+//     const organizer = await findOrganizer(req.user.id);
+//     const session = await prisma.session.findUnique({
+//       where: { id: sessionId },
+//       include: { event: true },
+//     });
+//     assertFound(session, "session not found");
+//     assertOwner(
+//       session.event,
+//       organizer,
+//       "not authorized to delete this session",
+//     );
+
+//     console.log(session)
+
+//     if(session.status==='DRAFTED'){
+//        res.status(StatusCodes.BAD_REQUEST).json({msg: "Drafted session cannot be cancelled"});
+//     }
+
+//     if(session.status === 'CANCELLED' || session.status === 'CLOSED'){
+//       res.status(StatusCodes.BAD_REQUEST).json({msg: "session is already cancelled or closed"});
+//     }
+
+
+
+
+//     await prisma.session.update({ where: { id: sessionId } , data: {status: "CANCELLED"}});
+
+//     res.status(StatusCodes.OK).json({
+//       msg: "session cancelled successfully",
+//       success: true,
+//     });
+//   } catch (err) {
+//     sendError(res, err, "could not cancel session");
+//   }
+// }
+
+
 export {
   createSession,
   getSessionsByEventId,
   getSessionById,
   updateSessionById,
   deleteSessionById,
+  //cancelSessionById
 };

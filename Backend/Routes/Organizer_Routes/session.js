@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  
   createSession,
   deleteSessionById,
   getSessionById,
@@ -18,7 +19,7 @@ router.get("/getSessions/:eventId", getSessionsByEventId);
 router.get("/getSession/:sessionId", getSessionById);
 router.patch("/updateSession/:sessionId", updateSessionById);
 router.delete("/deleteSession/:sessionId", deleteSessionById);
-
+//router.patch("/cancelSession/:sessionId", cancelSessionById);
 router.get("/getSessionCategories/:sessionId", getSessionCategoryPricing);
 router.put("/setSessionCategories/:sessionId", setSessionCategoryPricing);
 export default router;

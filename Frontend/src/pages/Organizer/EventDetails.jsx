@@ -9,6 +9,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChartLine } from "@fortawesome/free-solid-svg-icons";
 import Dialog from "@mui/material/Dialog";
 import EventVideo from "../../Components/User/Models/EventVideo";
+import SessionTable from "./model/SessionTable";
 
 export default function EventDetails(){
     const {id}= useParams();
@@ -176,6 +177,8 @@ export default function EventDetails(){
             <br/>
 
             <Table key={tableVersion} sessions={event.sessions} showSessionStatistic={showSessionStatistic}/>
+            
+            {/* <SessionTable sessions = {event.sessions}/> */}
                
           </div>
       )
