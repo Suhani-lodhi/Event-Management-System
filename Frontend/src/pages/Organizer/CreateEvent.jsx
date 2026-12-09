@@ -86,13 +86,6 @@ export default function CreateEvents({createEvent}) {
       <div hidden={step !== 3}>
         <Step3Pricing eventId={eventId} step={step} />
       </div>
-
-      {/* <div hidden={step !== 4}>
-        
-      </div> */}
-
-     
-
                 
 
         </>

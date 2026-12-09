@@ -69,19 +69,15 @@ export const updateEventAndSessionStatuses = async () => {
         },
       }),
 
-      // prisma.session.updateMany({
-      //     where: {
-      //       registrationStatus: 'SCHEDULED',
-      //       status: "DRAFTED",
-      //       regStartdateTime:{ lte: now},
-      //       regEndDateTime: {gt: now},
-      //       sessionCategoryPrices: { some: {} },  
-      //     },
-      //     data:{
-      //       status: 'PUBLISHED',
-      //       registrationStatus: 'OPEN'
-      //     }
-      // }),
+      prisma.session.updateMany({
+          where: {
+            status: "DRAFTED",
+            sessionCategoryPrices: { some: {} },  
+          },
+          data:{
+            status: 'PUBLISHED',
+          }
+      }),
 
       prisma.session.updateMany({
         where: {
