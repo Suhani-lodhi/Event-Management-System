@@ -2,18 +2,18 @@ import { StatusCodes } from "http-status-codes";
 import prisma from "../../index.js";
 import { assertFound, ServiceError } from "../../utils/serviceError.js";
 
-// This file does NOT import booking.service.js (booking.service.js imports this one),
-// so it has its own small error helpers.
+
+
 const bad = (msg) => new ServiceError(msg, StatusCodes.BAD_REQUEST);
 const conflict = (msg) => new ServiceError(msg, StatusCodes.CONFLICT);
 
-// read the settings when they are used, so .env is always loaded by then
+
 const holdMinutes = () => Number(process.env.HOLD_TIME) || 5;
 const maxSeats = () => Number(process.env.MAX_SELECTABLE_SEATS) || 10;
 
-// Step 1 of a movie booking (called when the user clicks "Pay now").
-// Holds the seats for a few minutes and works out the price from the database.
-// Must run inside a transaction: pass the transaction client as `tx`.
+
+
+
 export const lockMovieSeats = async (tx, { selectedSeats, sessionId }) => {
   const ids = [
     ...new Set(Array.isArray(selectedSeats) ? selectedSeats : []),
@@ -58,7 +58,7 @@ export const lockMovieSeats = async (tx, { selectedSeats, sessionId }) => {
     throw conflict("Selected seats don't belong to this showtime");
   }
 
-  // take only seats that are free, or whose earlier hold has run out
+  
   const claimed = await tx.sessionSeat.updateMany({
     where: {
       id: { in: ids },
@@ -74,7 +74,7 @@ export const lockMovieSeats = async (tx, { selectedSeats, sessionId }) => {
     throw conflict("Some seats were just taken. Please choose again.");
   }
 
-  // price always comes from the database, never from the browser
+  
   const totalPaise = seats.reduce(
     (sum, s) => sum + Math.round(Number(s.sessionCategoryPrice.price) * 100),
     0,
@@ -83,11 +83,11 @@ export const lockMovieSeats = async (tx, { selectedSeats, sessionId }) => {
   return { ids, lockedUntil, totalPaise };
 };
 
-// Step 2 (called after the payment succeeded): turns the held seats into a booking.
-// Must run inside a transaction: pass the transaction client as `tx`.
-// `lockedUntil` is the hold time saved with the payment order. It identifies OUR hold,
-// so the booking still works if the payment finishes just after the hold ran out,
-// as long as nobody else took the seats in between.
+
+
+
+
+
 export const bookMovieSeats = async (
   tx,
   { userId, sessionId, seatIds, lockedUntil },
@@ -142,15 +142,15 @@ export const bookMovieSeats = async (
     select: { id: true },
   });
 
-  // mark the seats as booked, but only if they are still ours or free
+  
   const claimed = await tx.sessionSeat.updateMany({
     where: {
       id: { in: seatIds },
       sessionId,
       OR: [
-        { status: "LOCKED", lockedUntil: holdToken }, // our own hold
-        { status: "AVAILABLE" }, // released by the cron job
-        { status: "LOCKED", lockedUntil: { lt: now } }, // someone else's hold that ran out
+        { status: "LOCKED", lockedUntil: holdToken }, 
+        { status: "AVAILABLE" }, 
+        { status: "LOCKED", lockedUntil: { lt: now } }, 
       ],
     },
     data: { status: "BOOKED", bookingId: booking.id, lockedUntil: null },
@@ -159,7 +159,7 @@ export const bookMovieSeats = async (
     throw conflict("Some seats were just taken by another customer");
   }
 
-  // grouped lines for the confirmation email
+  
   const lines = new Map();
   for (const s of seats) {
     const c = s.sessionCategoryPrice;
@@ -183,8 +183,8 @@ export const bookMovieSeats = async (
   };
 };
 
-// Gives back seats held for a payment that did not go through.
-// Only releases seats that are still held by this same hold.
+
+
 export const releaseMovieSeats = (seatIds, lockedUntil) =>
   prisma.sessionSeat.updateMany({
     where: {

@@ -10,7 +10,7 @@ const assertValidDates = (start, end, regStart, regEnd, prefix = "") => {
   }
 };
 
-// create
+
 export const validateSessions = (sessionsInput) => {
   if (!Array.isArray(sessionsInput) || sessionsInput.length === 0) {
     throw new ServiceError(
@@ -64,7 +64,7 @@ export const assertSubVenuesFound = (count, ids) => {
   }
 };
 
-// create data
+
 export const buildSessionData = (eventId, v) => ({
   eventId,
   subVenueId: v.subVenueId,
@@ -74,7 +74,7 @@ export const buildSessionData = (eventId, v) => ({
   regEndDateTime: v.regEnd,
 });
 
-// update
+
 export const buildSessionUpdateData = (body, session) => {
   const {
     subVenueId,
@@ -106,12 +106,12 @@ export const buildSessionUpdateData = (body, session) => {
   };
 };
 
-// ================= venue / sub venue availability =================
 
-// sessions in these states hold their time slot (cancelled and closed ones do not)
+
+
 export const SLOT_HOLDING_STATUSES = ["DRAFTED", "PUBLISHED", "ACTIVE"];
 
-// optional gap between two sessions in the same sub venue (SESSION_BUFFER_MINUTES in .env, default 0)
+
 const bufferMs = () =>
   (Number(process.env.SESSION_BUFFER_MINUTES) || 0) * 60 * 1000;
 
@@ -122,12 +122,12 @@ const showTime = (d) =>
     timeZone: "Asia/Kolkata",
   });
 
-// two slots clash when each one starts before the other one ends
+
 const clashes = (aStart, aEnd, bStart, bEnd, gap = 0) =>
   aStart.getTime() < bEnd.getTime() + gap &&
   aEnd.getTime() > bStart.getTime() - gap;
 
-// "saved sessions that overlap [start, end)"
+
 const overlapFilter = (start, end) => {
   const gap = bufferMs();
   return {
@@ -137,14 +137,14 @@ const overlapFilter = (start, end) => {
   };
 };
 
-// Throws a 409 if any slot is already taken.
-// slots: [{ subVenueId, start, end }]  (the output of validateSessions works as is)
-// Call it inside the same transaction that saves the sessions.
+
+
+
 export const assertSlotsFree = async (db, slots, { excludeSessionId } = {}) => {
   const gap = bufferMs();
   const label = (i) => (slots.length > 1 ? `session ${i + 1}: ` : "");
 
-  // 1. the slots in this request must not overlap each other
+  
   for (let i = 0; i < slots.length; i++) {
     for (let j = i + 1; j < slots.length; j++) {
       const a = slots[i];
@@ -161,7 +161,7 @@ export const assertSlotsFree = async (db, slots, { excludeSessionId } = {}) => {
     }
   }
 
-  // 2. each slot against the sessions that are already saved
+  
   for (let i = 0; i < slots.length; i++) {
     const s = slots[i];
     const clash = await db.session.findFirst({
@@ -175,7 +175,7 @@ export const assertSlotsFree = async (db, slots, { excludeSessionId } = {}) => {
     });
 
     if (clash) {
-      // venues can be shared by organizers, so only the time is shown, never the event
+      
       throw new ServiceError(
         `${label(i)}this sub venue is already booked from ${showTime(clash.startDateTime)} to ${showTime(clash.endDateTime)}`,
         StatusCodes.CONFLICT,
@@ -184,8 +184,8 @@ export const assertSlotsFree = async (db, slots, { excludeSessionId } = {}) => {
   }
 };
 
-// Every sub venue of a venue, marked available or not for the given time slot.
-// Without a valid slot every sub venue is returned as available.
+
+
 export const getVenueAvailability = async (
   db,
   { venueId, start, end, excludeSessionId },

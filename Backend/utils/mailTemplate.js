@@ -8,7 +8,6 @@ export const otpVerificationTemplate = (otp) => ({
   html: `<h2>Your 6-digit Otp is ${otp}</h2>`,
 });
 
-// export const bookinConfirmationTemplate = (bookingId, userName  )
 const money = (n) => `₹${Number(n).toFixed(2)}`;
 const date = (d) =>
   new Date(d).toLocaleString("en-IN", {
@@ -73,7 +72,7 @@ export const bookingCancellationTemplate = ({
   eventName,
   session,
   venue,
-  items, // cancelled lines: [{ alias, unitPrice, quantity, subtotal }]
+  items, 
   cancelledCount,
   refundAmount,
   bookingCancelled, 

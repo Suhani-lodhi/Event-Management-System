@@ -149,7 +149,7 @@ const updateEventStatus = async (req, res) => {
           status: "PUBLISHED",
         }
       })]: data.status === "CANCELLED" ? [prisma.session.updateMany({
-        where: {eventId, status : IsNotIn("CLOSED")},
+        where: {eventId, status : {not: "CLOSED"}},
         data: {
           status : "CANCELLED",
           registrationStatus: "CLOSED"

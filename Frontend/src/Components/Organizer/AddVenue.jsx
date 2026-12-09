@@ -17,7 +17,7 @@ import {
   hasDuplicateNames,
 } from "../../utils/seatCategoryHelpers.jsx";
 
-// categoryCount and capacity are no longer typed in: they come from `categories`
+
 const emptySubVenue = () => ({
   subVenueName: "",
   categories: [],
@@ -42,7 +42,7 @@ export default function AddVenue({setAddVenue}) {
   });
 
   useEffect(()=>{
-    // only load when editing an existing venue
+    
     if (!id) return;
     async function getVenue(){
       const data = await getVenueDetails(id);
@@ -75,7 +75,7 @@ export default function AddVenue({setAddVenue}) {
     setSubVenues((prev) => prev.map((sv, i) => (i === index) ? { ...sv, [name]: value } : sv))
   }
 
-  // ---- seat categories (per sub-venue) ----
+  
 
   const addCategory = (svIndex) => {
     setSubVenues((prev) =>
@@ -111,7 +111,7 @@ export default function AddVenue({setAddVenue}) {
     );
   };
 
-  // returns true when every category in every sub-venue is valid
+  
   function categoriesAreValid() {
     for (let i = 0; i < subVenues.length; i++) {
       const sv = subVenues[i];

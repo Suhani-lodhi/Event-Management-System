@@ -24,7 +24,7 @@ export const validateCategoryForUpdate = ({ categoryName, seatCount } = {}) => {
   if (seatCount !== undefined) assertValidSeatCount(seatCount);
 };
 
-// data for create 
+
 export const buildCategoryData = ({
   categoryName,
   categoryDetail,
@@ -35,7 +35,7 @@ export const buildCategoryData = ({
   seatCount: Number(seatCount),
 });
 
-// data for update: only the fields that were sent
+
 export const buildCategoryUpdateData = ({
   categoryName,
   categoryDetail,

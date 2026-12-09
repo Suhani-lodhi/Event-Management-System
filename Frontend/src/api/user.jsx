@@ -53,7 +53,7 @@ const getPricingDetailsOfSession = async (sessionId) =>{
 const getBookingSummary = async (payload) => {
   try {
 
-    const res = await axiosInstance.post("/user/bookingSummary", payload); // same axios setup as your other calls
+    const res = await axiosInstance.post("/user/bookingSummary", payload); 
     return res.data;
   } catch (err) {
     throw new Error(err.response?.data?.message || "cannot get the summary");
@@ -79,7 +79,7 @@ const payForBooking = async (payload) => {
     return res.data;
   } catch (err) {
     const error = new Error(err.response?.data?.message || "cannot book tickets");
-    error.status = err.response?.status;   // so the page can check err.status === 409
+    error.status = err.response?.status;   
     throw error;
   }
 };

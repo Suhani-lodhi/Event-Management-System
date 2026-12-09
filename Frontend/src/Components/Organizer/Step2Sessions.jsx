@@ -6,10 +6,10 @@ import { getVenues, createSession, getSubVenueAvailability } from '../../api/eve
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 
-// datetime-local gives "2026-12-05T14:00" (no timezone). Send an exact ISO time instead.
+
 const toIso = (v) => (v ? new Date(v).toISOString() : "");
 
-// a slot can be checked only when both times are filled in and the end is after the start
+
 const validSlot = (s) =>
   !!s.startDateTime &&
   !!s.endDateTime &&
@@ -23,7 +23,7 @@ const showTime = (d) =>
     minute: "2-digit",
   });
 
-// "booked 5 Dec, 2:00 pm to 5 Dec, 4:00 pm (+1 more)"
+
 const busyText = (sv) => {
   const first = sv.conflicts?.[0];
   if (!first) return "not available";
@@ -39,7 +39,7 @@ const newSession = (id) => ({
   regEndDateTime: "",
   venueId: "",
   subVenueId: "",
-  availability: null,        // sub venues of the chosen venue, each marked available or not
+  availability: null,        
   loadingSubVenues: false,
 });
 
@@ -51,11 +51,11 @@ export default function Step2Session(props) {
     const [loadingVenue, setLoadingVenue] = useState(true);
     const navigate = useNavigate();
 
-    // always holds the latest sessions, so async code never reads old values
+    
     const sessionsRef = useRef(sessions);
     sessionsRef.current = sessions;
 
-    // per session: number of the newest availability request (older answers are ignored)
+    
     const latestRequest = useRef({});
 
 
@@ -86,7 +86,7 @@ export default function Step2Session(props) {
     const duplicate = { ...original, id: Date.now() };
 
     const updated = [...prev];
-    updated.splice(index + 1, 0, duplicate); // insert right after the original
+    updated.splice(index + 1, 0, duplicate); 
     return updated;
   });
 }
@@ -125,7 +125,7 @@ async function refreshAvailability(id) {
       : {};
     const data = await getSubVenueAvailability({ venueId: s.venueId, ...slot });
 
-    if (latestRequest.current[id] !== requestNo) return;   // a newer request is running
+    if (latestRequest.current[id] !== requestNo) return;   
 
     const list = data?.subVenues ?? [];
     const chosen = list.find((sv) => sv.id === s.subVenueId);
@@ -153,7 +153,7 @@ async function refreshAvailability(id) {
   }
 }
 
-// check again whenever a session's venue or time changes
+
 const availabilityKey = sessions
   .map((s) => `${s.id}|${s.venueId}|${s.startDateTime}|${s.endDateTime}`)
   .join(";");
@@ -173,7 +173,7 @@ function onVenueChange(id, venueId) {
   );
 }
 
-// is this sub venue already used by another session in this same form at an overlapping time?
+
 function usedByOtherSession(session, subVenueId) {
   if (!subVenueId || !validSlot(session)) return false;
   const start = new Date(session.startDateTime).getTime();
@@ -196,7 +196,7 @@ async function submitSession(){
       return;
     }
 
-    // same fields as before, with exact ISO times (and both spellings of the registration start)
+    
     const payload = sessions.map(({ availability, loadingSubVenues, ...s }) => ({
       ...s,
       startDateTime: toIso(s.startDateTime),
@@ -217,7 +217,7 @@ async function submitSession(){
         sessions.forEach((s) => refreshAvailability(s.id));
       }
     } catch (err) {
-      // for example 409: a slot was taken while the form was open
+      
       toast.error(err?.response?.data?.message || err?.response?.data?.msg || err?.message || "Something went wrong");
       sessions.forEach((s) => refreshAvailability(s.id));
     }

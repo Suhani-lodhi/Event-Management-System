@@ -39,8 +39,7 @@ const toForm = (p) => {
   };
 };
 
-// Organizer fields are nested under `organizer`, matching validateProfile on the backend.
-// pincode must be a number: the backend rejects strings.
+
 const toPayload = (f) => ({
   firstName: f.firstName,
   lastName: f.lastName,

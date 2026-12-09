@@ -115,7 +115,6 @@ export default function TicketBookingPage() {
       name: "Occasia",
       description: "Ticket booking",
 
-      // runs only if the payment succeeded
       handler: async (response) => {
 
         console.log("response---->",response);

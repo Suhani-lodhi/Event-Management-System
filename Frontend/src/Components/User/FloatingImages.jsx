@@ -4,7 +4,6 @@ import { Autoplay } from 'swiper/modules';
 import 'swiper/css';
 import './Styles/FloatingImage.css';
 
-// Import your downloaded images (adjust the path/filenames)
 import img1 from './images/img1.jpeg';
 import img2 from './images/img2.jpeg';
 import img3 from './images/img3.jpeg';

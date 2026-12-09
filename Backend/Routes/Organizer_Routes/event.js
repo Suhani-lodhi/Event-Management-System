@@ -13,7 +13,6 @@ import {
 import { upload } from "../../Middleware/upload.js";
 const router = express.Router();
 
-// organizer side routes
 
 router.post("/createEvent", upload.single("image"), createEvent);
 router.get("/getEvent/:id", getEventById);

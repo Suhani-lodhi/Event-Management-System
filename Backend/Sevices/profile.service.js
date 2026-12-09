@@ -46,7 +46,7 @@ export const validateProfile = (body) => {
   return { userData, organizer };
 };
 
-// fields sent back to the frontend
+
 const PROFILE_SELECT = {
   id: true,
   firstName: true,
