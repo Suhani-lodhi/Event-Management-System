@@ -5,6 +5,9 @@ import Step2Session from "../../Components/Organizer/Step2Sessions";
 import EditSessions from "../../Components/Organizer/EditSessions";
 import Step3Pricing from "../../Components/Organizer/Step3Categories";
 import { useLocation, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
 export default function CreateEvents({createEvent}) {
 
@@ -13,6 +16,7 @@ export default function CreateEvents({createEvent}) {
     const {state} = useLocation();
     const addSession = state?.addSession;
         const editExisting = isEditMode ;
+    const navigate = useNavigate();
     const [step, setStep] = useState(addSession && !createEvent ? 2 : 1);
     const [eventId, setEventId] = useState(null)
 
@@ -29,6 +33,17 @@ export default function CreateEvents({createEvent}) {
     return (
         <>
             <div className="ce-header">
+
+    <div className="ce-back-row">
+    <button
+      type="button"
+      className="ce-back-dashboard"
+      onClick={() => navigate("/dashboard")}
+    >
+      <FontAwesomeIcon icon={faArrowLeft} className="ce-back-icon" />
+      Back to Dashboard
+    </button>
+    </div>
 
   <div className="ce-steps">
     <span className={step === 1 ? "active" : ""} onClick={() => setStep(1)}>

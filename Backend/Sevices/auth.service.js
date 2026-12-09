@@ -37,6 +37,16 @@ const handleCreateError = (err) => {
 //Otp Verification wala module
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
+// Throws if the email belongs to a verified account.
+// Returns the existing unverified user (or null if the email is new).
+const getReusableUser = async (tx, email) => {
+  const existing = await tx.users.findUnique({ where: { email } });
+  if (existing?.isEmailVeified) {
+    throw httpError(StatusCodes.CONFLICT, "Email already registered");
+  }
+  return existing;
+};
+
 const issueOtp = async (user) => {
   try {
     const otp = generateOtp();
@@ -77,20 +87,30 @@ const participantSignupService = async (data) => {
   const email = normalizeEmail(data.email);
   const hashedPassword = await hashPassword(data.password);
 
+  const userData = {
+    firstName: data.firstName,
+    lastName: data.lastName,
+    email,
+    password: hashedPassword,
+    phoneNumber: data.phoneNumber ? data.phoneNumber : null,
+    role: "USER",
+  };
+
   let user;
   try {
-    user = await prisma.Users.create({
-      data: {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email,
-        password: hashedPassword,
-        phoneNumber: data.phoneNumber ? data.phoneNumber : null,
-      },
+    user = await prisma.$transaction(async (tx) => {
+      const existing = await getReusableUser(tx, email);
+      if (existing) {
+        // the old unverified attempt may have been an organizer signup
+        await tx.organizer.deleteMany({ where: { userid: existing.id } });
+        return tx.users.update({ where: { id: existing.id }, data: userData });
+      }
+      return tx.users.create({ data: userData });
     });
   } catch (err) {
     handleCreateError(err);
   }
+
   await issueOtp(user);
   return { user: sanitizeUser(user) };
 };
@@ -116,34 +136,41 @@ const organizerSignupService = async (data) => {
   const email = normalizeEmail(data.email);
   const hashedPassword = await hashPassword(data.password);
 
+  const userData = {
+    firstName: data.firstName,
+    lastName: data.lastName,
+    email,
+    password: hashedPassword,
+    phoneNumber: data.phoneNumber ? data.phoneNumber : null,
+    role: "ORGANIZER",
+  };
+  const organizerData = {
+    displayName: data.displayName,
+    companyName: data.companyName,
+    alternatePhoneNumber: data.alternatePhoneNumber
+      ? data.alternatePhoneNumber
+      : null,
+    addressLine1: data.addressLine1,
+    city: data.city,
+    state: data.state,
+    country: data.country,
+    pincode: data.pincode,
+  };
+
   let user, organizer;
   try {
     ({ user, organizer } = await prisma.$transaction(async (tx) => {
-      const user = await tx.Users.create({
-        data: {
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email,
-          password: hashedPassword,
-          phoneNumber: data.phoneNumber ? data.phoneNumber : null,
-          role: "ORGANIZER",
-        },
-      });
+      const existing = await getReusableUser(tx, email);
 
-      const organizer = await tx.Organizer.create({
-        data: {
-          userid: user.id,
-          displayName: data.displayName,
-          companyName: data.companyName,
-          alternatePhoneNumber: data.alternatePhoneNumber
-            ? data.alternatePhoneNumber
-            : null,
-          addressLine1: data.addressLine1,
-          city: data.city,
-          state: data.state,
-          country: data.country,
-          pincode: data.pincode,
-        },
+      const user = existing
+        ? await tx.users.update({ where: { id: existing.id }, data: userData })
+        : await tx.users.create({ data: userData });
+
+      // upsert, since the old attempt may or may not have an organizer row
+      const organizer = await tx.organizer.upsert({
+        where: { userid: user.id },
+        update: organizerData,
+        create: { userid: user.id, ...organizerData },
       });
 
       return { user, organizer };
@@ -168,7 +195,7 @@ const loginService = async (data) => {
     throw httpError(StatusCodes.BAD_REQUEST, "Email and password are required");
   }
 
-  const user = await prisma.Users.findUnique({
+  const user = await prisma.users.findUnique({
     where: { email: normalizeEmail(email) },
   });
 
