@@ -25,7 +25,7 @@ const EVENT_ACTIONS = {
     { to: "PUBLISHED", label: "Publish", schedule: true },
   ],
   PUBLISHED: [{ to: "ACTIVE", label: "Activate now" }, CANCEL_ACTION],
-  ACTIVE: [CANCEL_ACTION],
+  ACTIVE: [CANCEL_ACTION], // to change the active events to cancelled one you just need to add CANCEL_ACTION here and has to handle at backend cntroller
   CANCELLED: [],
   CLOSED: [],
 };

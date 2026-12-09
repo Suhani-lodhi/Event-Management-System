@@ -52,6 +52,9 @@ export default function MyTickets() {
         setCancellations(res.cancellations || []);
         setSettings(res.eventSettings);
         setRefundDetails(res.refundSummary);
+        // if(res.event.status === 'CANCELLED'){
+        //   toast.info("This event is cancelled");
+        // }
       } catch (err) {
         console.log(err);
       } finally {

@@ -10,7 +10,7 @@ const REGISTRATION_STATUSES = ["OPEN", "CLOSED", "SCHEDULED"];
 const ALLOWED_TRANSITIONS = {
   DRAFTED: ["PUBLISHED", "CANCELLED"],
   PUBLISHED: ["ACTIVE", "CANCELLED"],
-  ACTIVE: ["CANCELLED"],
+  ACTIVE: ["CANCELLED"],  //If want to allow active to cancel add the status
   CANCELLED: [],
   CLOSED: [],
 };
@@ -60,6 +60,14 @@ const updateEventStatus = async (req, res) => {
         },
       },
     });
+
+    const sessionIds = event.sessions.map((e) => e.id);
+
+    const bookings = await prisma.booking.findMany({where: {sessionId: {in: sessionIds}, status : {in : ['CONFIRMED', 'PARTIALLY_CANCELLED']}}});
+
+    if(bookings.length!==0){
+      return fail(res, StatusCodes.BAD_REQUEST, "The event cannot be cancelled. It has bookings.")
+    }
 
     if (!event) {
       return fail(res, StatusCodes.NOT_FOUND, "Event not found");

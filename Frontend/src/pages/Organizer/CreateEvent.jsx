@@ -4,8 +4,7 @@ import '../Organizer/styles/CreateEvents.css'
 import Step2Session from "../../Components/Organizer/Step2Sessions";
 import EditSessions from "../../Components/Organizer/EditSessions";
 import Step3Pricing from "../../Components/Organizer/Step3Categories";
-import { useLocation, useParams } from "react-router-dom";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
