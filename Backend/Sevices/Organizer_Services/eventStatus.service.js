@@ -25,7 +25,7 @@ export const validateRegistrationStatus = (sessionId, registrationStatus) => {
   }
 };
 
-// publishing needs at least one priced session
+
 export const assertCanPublish = (event, status) => {
   const goingLive = status === "PUBLISHED" || status === "ACTIVE";
   if (!goingLive) return;
@@ -41,7 +41,7 @@ export const assertCanPublish = (event, status) => {
   }
 };
 
-// registration open for a published event with pricing
+
 export const assertCanOpenRegistration = (session, registrationStatus) => {
   if (registrationStatus !== "OPEN") return;
 
@@ -60,6 +60,6 @@ export const assertCanOpenRegistration = (session, registrationStatus) => {
   }
 };
 
-// drafting or closing an event 
+
 export const shouldCloseSessions = (status) =>
   status === "DRAFTED" || status === "CLOSED";

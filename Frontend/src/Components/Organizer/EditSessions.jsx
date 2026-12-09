@@ -7,18 +7,19 @@ import {
   getSubVenueAvailability,
   updateSessionById,
   createSession,
+  getEventDetails,
 } from "../../api/event";
 
 const pad = (n) => String(n).padStart(2, "0");
 
-// date from the server -> value for <input type="datetime-local">
+
 const toInputValue = (value) => {
   if (!value) return "";
   const d = new Date(value);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-// value of a datetime-local input -> exact ISO time for the server
+
 const toIso = (v) => (v ? new Date(v).toISOString() : "");
 
 const validSlot = (d) =>
@@ -45,7 +46,7 @@ const noteStyle = { fontSize: 13, color: "grey", margin: "6px 0" };
 const warnStyle = { fontSize: 13, color: "#c0392b", margin: "6px 0" };
 
 function SessionCard({ session, index, venues, onSaved }) {
-  // what is locked for this session (the server enforces the same rules)
+  
   const activeBookings = session._count?.booking ?? 0;
   const hasPricing =
     (session._count?.sessionCategoryPrices ?? 0) > 0 ||
@@ -90,8 +91,8 @@ function SessionCard({ session, index, venues, onSaved }) {
     setAvailability(null);
   }
 
-  // while editing, ask which sub venues are free in this session's slot.
-  // This session itself is excluded, so it never clashes with its own old time.
+  
+  
   const needsAvailability =
     editing && !isOver && (!timeLocked || !venueLocked) && !!draft.venueId;
 
@@ -149,7 +150,7 @@ function SessionCard({ session, index, venues, onSaved }) {
       return;
     }
 
-    // send only what the organizer actually changed
+    
     const payload = {};
     if (!timeLocked) {
       if (draft.startDateTime !== original.startDateTime)
@@ -174,7 +175,7 @@ function SessionCard({ session, index, venues, onSaved }) {
     try {
       await updateSessionById(session.id, payload);
       toast.success(`Session ${index + 1} updated`);
-      await onSaved();   // reloads the list, which also resets this card
+      await onSaved();   
     } catch (err) {
       toast.error(err.message || "Could not update session");
     } finally {
@@ -182,7 +183,7 @@ function SessionCard({ session, index, venues, onSaved }) {
     }
   }
 
-  // sub venue choices: the checked list while editing, otherwise just the saved one
+  
   const subVenueOptions =
     availability ?? [
       {
@@ -375,7 +376,7 @@ const emptyDraft = {
   subVenueId: "",
 };
 
-// A brand new session: nothing is saved until the organizer presses "Save session".
+
 function NewSessionCard({ eventId, venues, version, onCreated, onRemove }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [availability, setAvailability] = useState(null);
@@ -389,8 +390,8 @@ function NewSessionCard({ eventId, venues, version, onCreated, onRemove }) {
     setAvailability(null);
   }
 
-  // which sub venues of the chosen venue are free in this slot
-  // (checked again when a session was saved, because that can take a slot)
+  
+  
   useEffect(() => {
     if (!draft.venueId) return;
     let stale = false;
@@ -464,9 +465,9 @@ function NewSessionCard({ eventId, venues, version, onCreated, onRemove }) {
         },
       ]);
       toast.success("Session added");
-      await onCreated();   // reloads the saved sessions and removes this card
+      await onCreated();   
     } catch (err) {
-      // for example: the slot was taken while the form was open
+      
       toast.error(err.message || "Could not add the session");
     } finally {
       setSaving(false);
@@ -611,16 +612,20 @@ export default function EditSessions({ eventId }) {
   const [sessions, setSessions] = useState([]);
   const [venues, setVenues] = useState([]);
   const [loading, setLoading] = useState(true);
-  // ids of the new, unsaved session cards shown below the saved ones
+  const [event , setEvent] = useState(null);
   const [newCards, setNewCards] = useState([]);
-  // goes up every time the saved sessions are reloaded
+  
   const [version, setVersion] = useState(0);
 
   async function loadSessions() {
     try {
       const data = await getSessionsByEventId(eventId);
       setSessions(data.sessions ?? []);
+      console.log(data);
       setVersion((v) => v + 1);
+      const data2 = await getEventDetails(eventId);
+      console.log(data2)
+      setEvent(data2.event);
     } catch {
       toast.error("Could not load sessions");
     } finally {
@@ -652,7 +657,7 @@ export default function EditSessions({ eventId }) {
     setNewCards((prev) => prev.filter((c) => c !== id));
   }
 
-  // a new session was saved: drop its card and reload the saved sessions
+  
   async function handleCreated(cardId) {
     removeNewCard(cardId);
     await loadSessions();
@@ -662,7 +667,7 @@ export default function EditSessions({ eventId }) {
     <div className="ce-form-page">
       <div className="ce-form-header ce-session-header">
         <h1>Sessions and Venue</h1>
-        <button type="button" onClick={addNewCard}>
+        <button type="button" onClick={addNewCard} disabled={event?.status==='CLOSED'||event?.status==='CANCELLED'}>
           Add session
         </button>
       </div>
@@ -677,7 +682,7 @@ export default function EditSessions({ eventId }) {
 
           {sessions.map((s, i) => (
             <SessionCard
-              // a new key after saving makes the card start again from the saved values
+              
               key={`${s.id}-${s.startDateTime}-${s.endDateTime}-${s.regStartdateTime}-${s.regEndDateTime}-${s.subVenueId}`}
               session={s}
               index={i}

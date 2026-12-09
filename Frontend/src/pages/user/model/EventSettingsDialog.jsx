@@ -73,7 +73,6 @@ export default function EventSettingsDialog({entry, eventRules}) {
  },
         '& ul': { padding: 0 },
       }}
-    //   subheader={<li />}
     >
     
 

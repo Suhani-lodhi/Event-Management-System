@@ -7,6 +7,3 @@ export const generateOtp = (length = 6) => {
 
 export const hashOtp = (otp) =>
   crypto.createHmac("sha256", process.env.OTP_SECRET).update(otp).digest("hex");
-
-// console.log('OTP secret loaded?', Object.keys(process.env).filter(k => k.includes('OTP')));
-// console.log(hashOtp("apple"));

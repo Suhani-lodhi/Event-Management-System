@@ -37,9 +37,6 @@ export default function ViewVenue(){
         getVenue();
     },[id])
 
-
-    // re-fetch the venue so the sub-venue cards show the updated
-    // categoryCount and capacity after any seat category change
     async function refreshVenue(){
       try {
         const data = await getVenueDetails(id);
@@ -99,7 +96,7 @@ export default function ViewVenue(){
         ),
       }));
 
-      setEditingSubVenue(null); // close the dialog
+      setEditingSubVenue(null); 
     } else {
       toast.error("Something went wrong. Can't edit sub venue");
     }

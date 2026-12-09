@@ -33,8 +33,7 @@ export function validatePricingRows(rows, categories) {
   return null;
 }
 
-// shape the backend expects: { seatCategoryId, alias?, price, seatsForSale? }
-// alias and seatsForSale are left out when empty
+
 export const toPricingPayload = (rows) =>
   rows.map((r) => ({
     seatCategoryId: r.seatCategoryId,

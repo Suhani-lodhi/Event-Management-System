@@ -1,4 +1,3 @@
-// services/generateSessionSeats.js
 import prisma from "../../index.js";
 
 const LEAD_MINUTES = 10;   

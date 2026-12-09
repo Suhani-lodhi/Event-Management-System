@@ -316,7 +316,7 @@ input {
   display: flex;
   justify-content: space-between;
   padding: 10px 30px;
-  background-color: var(--color-blush-light);
+  background-color: #d5c8ee;
 }
 
 .user-nav div a {
@@ -332,11 +332,6 @@ input {
   padding: 32px 24px 60px;
 }
 
-
-
-
-
-
 /* status badge */
 .status-badge {
   display: inline-block;
@@ -345,11 +340,23 @@ input {
   font-size: 0.8rem;
   font-weight: 600;
 }
-.status-pending   { background: var(--color-blush-light); color: #92400e; }
-.status-confirmed { background:  var(--color-blush-light); color: #065f46; }
+.status-pending {
+  background: var(--color-blush-light);
+  color: #92400e;
+}
+.status-confirmed {
+  background: var(--color-blush-light);
+  color: #065f46;
+}
 .status-cancelled,
-.status-expired   { background:  var(--color-blush-light); color: #991b1b; }
-.status-partially_cancelled   { background:  var(--color-blush-light); color: #886ca3; }
+.status-expired {
+  background: var(--color-blush-light);
+  color: #991b1b;
+}
+.status-partially_cancelled {
+  background: var(--color-blush-light);
+  color: #886ca3;
+}
 
 /* countdown */
 .hold-timer {
@@ -361,10 +368,14 @@ input {
   font-weight: 600;
   text-align: center;
 }
-.hold-timer.urgent  { background: #fff7ed; color: #c2410c; }
-.hold-timer.expired { background: #fee2e2; color: #991b1b; }
-
-
+.hold-timer.urgent {
+  background: #fff7ed;
+  color: #c2410c;
+}
+.hold-timer.expired {
+  background: #fee2e2;
+  color: #991b1b;
+}
 
 /* @media(max-width: 600){
   .ud-events{

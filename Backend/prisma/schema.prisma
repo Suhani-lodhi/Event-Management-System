@@ -282,12 +282,12 @@ model Tickets {
 
 model PaymentOrder {
   id        String   @id @default(uuid()) @db.Uuid
-  orderId   String   @unique // Razorpay order id, e.g. order_Nxyz
+  orderId   String   @unique 
   userId    String   @db.Uuid
   sessionId String   @db.Uuid
-  items     Json // the tickets the user selected
-  amount    Int // in paise
-  status    String   @default("CREATED") // CREATED | PAID | REFUNDED
+  items     Json 
+  amount    Int 
+  status    String   @default("CREATED") 
   paymentId String?  @unique
   bookingId String?  @db.Uuid
   createdAt DateTime @default(now())

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'react-toastify';
 
 export default function Step3AddressInfo({ data, onNext, onBack }) {
   const [values, setValues] = useState({
@@ -8,12 +9,29 @@ export default function Step3AddressInfo({ data, onNext, onBack }) {
     country: data.country,
     pincode: data.pincode,
   });
+    const [error, setError] = useState('');
+
 
   const handleChange = (e) => {
     setValues({ ...values, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = (e) => {
+    if (values.addressLine1.trim() === '' ||
+      values.city.trim() === '' ||
+      values.state.trim() === '' ||
+      values.country.trim() === '' ||
+      values.pincode.trim() === '') {
+        setError("Please enter valid values.")
+       e.preventDefault();
+      return;
+    }
+
+    if(values.pincode>999999 || values.pincode<100000){
+setError("Pincode should be of length 6.")
+       e.preventDefault();
+      return;
+    }
     e.preventDefault();
     onNext(values);
   };
@@ -56,7 +74,16 @@ export default function Step3AddressInfo({ data, onNext, onBack }) {
         placeholder="Pincode"
         value={values.pincode}
         onChange={handleChange}
+        // minLength='6'
+        // maxLength='6'
+        // type='text'
+        // inputMode='numeric'
+        // pattern="\d{6}"
+        type='number'
       />
+
+            {error && <p className="error">{error}</p>}
+
 
       <div className="wizard-actions">
         <button type="button" onClick={onBack}>Back</button>

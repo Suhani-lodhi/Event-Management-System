@@ -52,7 +52,7 @@ export const markAttendanceService = async (bookingId, userId)=>{
     const session = booking.session;
 
     if(session.status === 'CLOSED' || session.status === 'CANCELLED'){
-        throw new Error("this event is closed or cancelled");
+        throw new AppError("this event is closed or cancelled", 401);
     }
 
     const attendanceStart = new Date(session.startDateTime.getTime() - 3*60*60*1000);

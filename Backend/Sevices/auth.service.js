@@ -66,7 +66,7 @@ const issueOtp = async (user) => {
     await sendMail({
       to: user.email,
       subject,
-      text: `Your 6-digit OTP is ${otp}. It expires in 5 minutes.`, // plain-text fallback
+      text: `Your 6-digit OTP is ${otp}. It expires in 5 minutes.`, 
       html,
     });
   } catch (err) {

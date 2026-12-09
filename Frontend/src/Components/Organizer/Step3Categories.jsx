@@ -28,8 +28,8 @@ export default function Step3Pricing({ eventId, step }) {
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState(null);
 
-  // load sessions, their sub-venue categories and any saved pricing
-  // whenever the user lands on step 3
+  
+  
   useEffect(() => {
     if (step !== 3 || !eventId) return;
     let cancelled = false;
@@ -38,6 +38,7 @@ export default function Step3Pricing({ eventId, step }) {
       setLoading(true);
       try {
         const data = await getEventDetails(eventId);
+        console.log(data);
         const list = (data.event?.sessions ?? []).filter((s) => s.subVenueId);
         const subVenueIds = [...new Set(list.map((s) => s.subVenueId))];
 
@@ -78,7 +79,7 @@ export default function Step3Pricing({ eventId, step }) {
     };
   }, [step, eventId]);
 
-  // ---- row handlers ----
+  
 
   const updateRows = (sessionId, fn) =>
     setRowsBySession((prev) => ({ ...prev, [sessionId]: fn(prev[sessionId] ?? []) }));
@@ -91,12 +92,16 @@ export default function Step3Pricing({ eventId, step }) {
 
   const changeRow = (sessionId, index, e, categories) => {
     const { name, value } = e.target;
+    if(name==='price'&& value<=0){
+           toast.error("Price for the category must be greater than 0. Set the valid pricing")
+           return;
+    }
     updateRows(sessionId, (rows) =>
       rows.map((r, i) => {
         if (i !== index) return r;
         const next = { ...r, [name]: value };
-        // picking a category pre-fills seats with the full category,
-        // the organizer can then lower it
+        
+        
         if (name === "seatCategoryId") {
           const cat = categories.find((c) => String(c.id) === value);
           next.seatsForSale = cat ? cat.seatCount : "";
@@ -108,6 +113,13 @@ export default function Step3Pricing({ eventId, step }) {
 
   async function handleSave(session, categories) {
     const rows = rowsBySession[session.id] ?? [];
+    rows.map((row)=>{
+      if(Number(row.price) <= 0){
+        toast.error("Price for the category must be greater than 0. Set the valid pricing")
+        console.log("free event")
+        return;
+      }
+    })
     const error = validatePricingRows(rows, categories);
     if (error) {
       toast.error(error);
@@ -129,7 +141,9 @@ export default function Step3Pricing({ eventId, step }) {
     }
   }
 
-  // ---- render ----
+  
+
+  
 
   if (!eventId) return <p>Create the event and its sessions first.</p>;
   if (loading) return <p>Loading sessions...</p>;
@@ -162,7 +176,7 @@ export default function Step3Pricing({ eventId, step }) {
               <button
                 type="button"
                 onClick={() => addRow(session.id)}
-                disabled={rows.length >= categories.length}
+                disabled={rows.length >= categories.length||session.status!=='DRAFTED' }
               >
                 Add Category +
               </button>
@@ -187,7 +201,7 @@ export default function Step3Pricing({ eventId, step }) {
               const selected = categories.find(
                 (c) => String(c.id) === String(row.seatCategoryId)
               );
-              // a category already used in another row can't be picked again
+              
               const takenElsewhere = new Set(
                 rows
                   .filter((_, i) => i !== rowIndex)
@@ -198,11 +212,11 @@ export default function Step3Pricing({ eventId, step }) {
                 <div className="sc-add-row" key={`${session.id}-${rowIndex}`}>
                   <div className="sc-add-head">
                     <strong>{selected ? selected.categoryName : `Category ${rowIndex + 1}`}</strong>
-                    <FontAwesomeIcon
+                    {session.status ==='DRAFTED'&&<FontAwesomeIcon
                       icon={faTrash}
                       className="icon"
                       onClick={() => removeRow(session.id, rowIndex)}
-                    />
+                    />}
                   </div>
 
                   <div className="sc-add-fields">
@@ -242,7 +256,7 @@ export default function Step3Pricing({ eventId, step }) {
                         id={`price-${session.id}-${rowIndex}`}
                         name="price"
                         type="number"
-                        min="0"
+                        min="1"
                         step="any"
                         value={row.price}
                         placeholder="Price per seat"
@@ -272,11 +286,12 @@ export default function Step3Pricing({ eventId, step }) {
               );
             })}
 
-            <br />
+            {session.status!=='DRAFTED'&&<p  className="sc-summary">{`This session is ${session.status}. You can't edit the details.`}</p>}
+           <br />
             <button
               type="button"
               onClick={() => handleSave(session, categories)}
-              disabled={savingId === session.id || categories.length === 0}
+              disabled={savingId === session.id || categories.length === 0 || rows.length === 0||session.status!=='DRAFTED'}
             >
               {savingId === session.id ? "Saving..." : "Save Pricing"}
             </button>

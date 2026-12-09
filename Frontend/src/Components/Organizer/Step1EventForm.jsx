@@ -34,7 +34,7 @@ export default function Step1EventForm({ setStep, setEventId, id, createEvent })
   const [videoUrl, setVideoUrl] = useState("");
   const [preview, setPreview] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
-
+  const [status, setStatus] = useState('DRAFTED');
 
   const [eventData, setEventData] = useState({
     title: "",
@@ -56,6 +56,7 @@ export default function Step1EventForm({ setStep, setEventId, id, createEvent })
             genre: data.event.genre,
           });
           data.event.settings !== {} && setSettings(data.event.settings);
+          setStatus(data.event.status);
           if (data.event.imageUrl) {
             setPreview(`${API_URL}${data.event.imageUrl}`)
           }
@@ -470,7 +471,7 @@ export default function Step1EventForm({ setStep, setEventId, id, createEvent })
 
 
           <div>
-            <button type="button" onClick={handlePublishClick}>
+            <button type="button" onClick={handlePublishClick} disabled={status==='CLOSED' || status==='CANCELLED'}>
               {id ? "Save Changes" : "Create Event"}
             </button>
 

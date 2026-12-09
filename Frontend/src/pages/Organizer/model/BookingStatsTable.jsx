@@ -72,7 +72,7 @@ export default function BookingStatsTable({ bookingDetails }) {
         initialState={{ pagination: { paginationModel } }}
         onRowClick={(params) =>   window.open(`/organizer/attendance/${params.row.bookingId}`, "_blank")}
         pageSizeOptions={[5, 10]}
-        checkboxSelection
+        // checkboxSelection
         sx={{ border: 0, cursor: "pointer" }}
       />
     </Paper>

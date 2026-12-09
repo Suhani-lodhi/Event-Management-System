@@ -42,18 +42,12 @@ const createSession = async (req, res) => {
     const sessions = await prisma.$transaction(async (tx) => {
       await assertSlotsFree(tx, validated);
 
-      // a session added to a live event goes live with it; otherwise it stays a draft.
-      // (as a draft inside a live event, its registration would never open)
-      const sessionStatus = ["PUBLISHED", "ACTIVE"].includes(event.status)
-        ? "PUBLISHED"
-        : "DRAFTED";
-
+      // new sessions always start as drafts (the database default).
+      // They are published later, not at creation time.
       const created = [];
       for (const v of validated) {
         created.push(
-          await tx.session.create({
-            data: { ...buildSessionData(eventId, v), status: sessionStatus },
-          }),
+          await tx.session.create({ data: buildSessionData(eventId, v) }),
         );
       }
       return created;

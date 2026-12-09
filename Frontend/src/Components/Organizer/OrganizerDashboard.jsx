@@ -18,7 +18,7 @@ export default function OrganizerDashboard() {
   const [filter, setFilter] = useState("ACTIVE")
   const navigate = useNavigate();
 
-  // derived from `events` so a status change shows up in the cards right away
+  
   const filteredEvents =
     filter === "all" ? events : events.filter((event) => event.status === filter);
 
@@ -43,7 +43,7 @@ export default function OrganizerDashboard() {
 
   async function deleteEvent(id) {
     const res = await deleteEventById(id);
-    // console.log(res)
+    
     if (res.success) {
       await fetchEvents()
       toast.success("Event deleted successfully");
@@ -69,8 +69,8 @@ export default function OrganizerDashboard() {
     setEventToDelete(null);
   }
 
-  // called after the server accepted a new event status.
-  // Draft and Closed also close registration on the server, so mirror that here.
+  
+  
   async function handleStatusChange() {
     await fetchEvents();
   }
@@ -140,7 +140,7 @@ export default function OrganizerDashboard() {
                         alt={event.Title}
                         loading="lazy"
                         onError={(e) => {
-                          e.currentTarget.style.display = "none"; // hide broken image
+                          e.currentTarget.style.display = "none"; 
                         }}
                       />
                     ) : (

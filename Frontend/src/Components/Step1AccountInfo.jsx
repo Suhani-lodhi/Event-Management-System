@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'react-toastify';
 
 export default function Step1AccountInfo({ data, onNext }) {
   const [values, setValues] = useState({
@@ -11,9 +12,15 @@ export default function Step1AccountInfo({ data, onNext }) {
 
   const handleChange = (e) => {
     setValues({ ...values, [e.target.name]: e.target.value });
+    
   };
 
   const handleSubmit = (e) => {
+    if(values.firstName.trim()===''||values.lastName.trim()===''||values.password.trim()===''){
+      setError("Please enter valid values.");
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     if (values.password.length < 6) {
       setError('Password must be at least 6 characters');

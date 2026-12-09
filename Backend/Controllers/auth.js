@@ -48,11 +48,11 @@ const organizerSignup = async (req, res) => {
 const login = async (req, res) => {
   try {
     const { user, accessToken, refreshToken } = await loginService(req.body);
-    setAuthCookies(res, accessToken, refreshToken); // tokens go in HttpOnly cookies only
+    setAuthCookies(res, accessToken, refreshToken);
     return res.status(StatusCodes.OK).json({
       success: true,
       message: "Logged in successfully",
-      user, // no tokens in the body
+      user,
     });
   } catch (err) {
     return sendError(res, err);

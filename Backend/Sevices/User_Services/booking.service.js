@@ -21,7 +21,6 @@ import {
 
 const MAX_PER_CATEGORY = 10;
 const MAX_PER_BOOKING = 20;
-// same 3 hour rule as the "cancel" link on the tickets page
 const CANCEL_CUTOFF_MS = 3 * 60 * 60 * 1000;
 
 export const bad = (msg) => new ServiceError(msg, StatusCodes.BAD_REQUEST);
@@ -201,8 +200,8 @@ export const getBookingsByUserIdService = async (userId) => {
         id: c.id,
         ticketCount: c.ticketCount,
         refundAmount: Number(c.refundAmount),
-        refundRef: c.refundRef, // Razorpay refund id, e.g. rfnd_Abc123
-        refundStatus: publicRefundStatus(c.status, c.refundRef), // PENDING | PROCESSED | FAILED | NOT_APPLICABLE
+        refundRef: c.refundRef, 
+        refundStatus: publicRefundStatus(c.status, c.refundRef), 
         cancelledOn: c.createdAt,
       })),
       event: b.session.event,
@@ -239,8 +238,7 @@ const summariseCancelledTickets = (tickets, settings) => {
     cancelledLines.set(t.sessionCategoryPriceId, line);
   }
 
-  // refund only the percentage the organizer set for this event
-  // (if the setting is missing, refund 100%)
+ 
   const raw = settings?.booking?.refundPercentage;
   const percent =
     raw === null || raw === undefined || raw === "" ? NaN : Number(raw);
@@ -329,7 +327,6 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
     const { perCategory, cancelledLines, refundAmount } =
       summariseCancelledTickets(tickets, eventSettings);
 
-    // the payment this booking was made with (none for bookings made before Razorpay)
     const payment = await tx.paymentOrder.findFirst({
       where: { bookingId, status: "PAID" },
       select: { paymentId: true, amount: true },
@@ -338,7 +335,6 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
       throw conflict("Refund amount is more than the amount paid");
     }
 
-    // one Cancellation row per cancel click; it also holds the refund id later
     const cancellation = await tx.cancellation.create({
       data: {
         bookingId,
@@ -361,7 +357,6 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
       );
     }
 
-    // movie tickets: free the exact seats so other people can book them
     const seatIds = tickets.map((t) => t.sessionSeatId).filter(Boolean);
     if (seatIds.length > 0) {
       await tx.sessionSeat.updateMany({
@@ -370,8 +365,7 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
       });
     }
 
-    // other tickets: give the quantity back, always in the same order
-    // (movie seats are freed above, so they are not counted here)
+ 
     const restock = new Map();
     for (const t of tickets) {
       if (t.sessionSeatId) continue;
@@ -408,8 +402,7 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
     };
   });
 
-  // The cancellation is saved. Now ask Razorpay for the money back.
-  // (Never call an outside service inside a database transaction.)
+
   const refund = await initiateRefund(result.cancellationId);
 
   sendCancellationEmail(bookingId, {
@@ -424,8 +417,8 @@ export const cancelBookingService = async (userId, bookingId, ticketIds) => {
       : "Selected tickets cancelled",
     cancelledCount: result.cancelledCount,
     refundAmount: result.refundAmount,
-    refundRef: refund.refundRef, // show this to the user
-    refundStatus: refund.status, // PENDING | PROCESSED | FAILED
+    refundRef: refund.refundRef, 
+    refundStatus: refund.status, 
     bookingStatus: result.bookingStatus,
     bookingCancelled: result.bookingStatus === "CANCELLED",
   };
@@ -458,7 +451,6 @@ const groupTicketsByCategory = (tickets) => {
   return [...grouped.values()];
 };
 
-// "2 x VIP" style summary of the tickets cancelled in one cancellation
 const groupCancelledTickets = (tickets = []) => {
   const grouped = new Map();
   for (const t of tickets) {
@@ -478,7 +470,6 @@ const groupCancelledTickets = (tickets = []) => {
   return [...grouped.values()];
 };
 
-// total refund and number of cancelled tickets across all cancellations of a booking
 const sumRefunds = (cancellations = []) =>
   cancellations.reduce(
     (acc, c) => ({
@@ -502,7 +493,7 @@ export const getTicketsService = async (userId, bookingId) => {
   if (!bookingId) throw bad("Invalid booking id");
 
   const booking = await prisma.booking.findFirst({
-    where: { id: bookingId, userId }, // owner check built in
+    where: { id: bookingId, userId }, 
     select: {
       id: true,
       status: true,
@@ -600,7 +591,6 @@ export const getTicketsService = async (userId, bookingId) => {
       id: booking.session.id,
       startDateTime: booking.session.startDateTime,
       endDateTime: booking.session.endDateTime,
-      // 3 hours in milliseconds (was 3 * 60 * 60 * 100, which is only 18 minutes)
       canCancel:
         booking.session.startDateTime - Date.now() > 3 * 60 * 60 * 1000,
     },
@@ -633,8 +623,8 @@ export const createPaymentOrderService = async (
   userId,
   { sessionId, items } = {},
 ) => {
-  const summary = await getBookingSummaryService({ sessionId, items }); // price from DB
-  const amount = Math.round(summary.totalAmount * 100); // paise
+  const summary = await getBookingSummaryService({ sessionId, items }); 
+  const amount = Math.round(summary.totalAmount * 100); 
 
   const order = await razorpay.orders.create({
     amount,
@@ -654,15 +644,17 @@ export const createPaymentOrderService = async (
   };
 };
 
-// Movie seats: hold the seats, then create the Razorpay order for them.
-// (This is what the "Pay now" button calls for movies.)
+
+
+
+
 export const createMoviePaymentOrderService = async (
   userId,
   { sessionId, selectedSeats } = {},
 ) => {
   if (!sessionId) throw bad("sessionId is required");
 
-  // 1. hold the seats and work out the price from the database
+
   const held = await prisma.$transaction((tx) =>
     lockMovieSeats(tx, { selectedSeats, sessionId }),
   );
@@ -670,14 +662,12 @@ export const createMoviePaymentOrderService = async (
   try {
     if (held.totalPaise < 100) throw bad("Amount is too low to pay online");
 
-    // 2. create the order at Razorpay
     const order = await razorpay.orders.create({
       amount: held.totalPaise,
       currency: "INR",
       receipt: `mv_${Date.now()}`,
     });
 
-    // 3. remember which seats and which hold this payment is for
     await prisma.paymentOrder.create({
       data: {
         orderId: order.id,
@@ -700,7 +690,6 @@ export const createMoviePaymentOrderService = async (
       lockedUntil: held.lockedUntil,
     };
   } catch (err) {
-    // payment could not be started: give the seats back right away
     await releaseMovieSeats(held.ids, held.lockedUntil).catch((e) =>
       console.error("seat release failed:", e),
     );
@@ -708,8 +697,8 @@ export const createMoviePaymentOrderService = async (
   }
 };
 
-// Creates the booking, reduces seats and creates tickets.
-// Must be called inside a transaction: pass the transaction client as `tx`.
+
+
 const bookTickets = async (tx, { userId, sessionId, items }) => {
   const order = await buildOrder(tx, sessionId, items);
 
@@ -769,7 +758,7 @@ export const confirmPayment = async (orderId, paymentId) => {
     throw conflict("This payment was refunded");
   }
 
-  // movie orders keep their seats in `items`; ticket orders keep a list of categories
+  
   const isMovie =
     pending.items &&
     !Array.isArray(pending.items) &&
@@ -778,7 +767,7 @@ export const confirmPayment = async (orderId, paymentId) => {
   let result;
   try {
     result = await prisma.$transaction(async (tx) => {
-      // "claim" the order; if someone else already did, count is 0
+      
       const claimed = await tx.paymentOrder.updateMany({
         where: { orderId, status: "CREATED" },
         data: { status: "PAID", paymentId },
@@ -798,7 +787,6 @@ export const confirmPayment = async (orderId, paymentId) => {
             items: pending.items,
           });
 
-      // price changed since the order was created?
       if (Math.round(Number(booked.totalAmount) * 100) !== pending.amount) {
         throw conflict("Ticket price changed. Please try again.");
       }
@@ -812,9 +800,7 @@ export const confirmPayment = async (orderId, paymentId) => {
   } catch (err) {
     console.error("confirmPayment inner error:", err);
 
-    // sold out / price changed / registration closed etc.: money was taken, so refund it
     if (err instanceof ServiceError) {
-      // movie seats were held for this payment: let other people book them again
       if (isMovie) {
         await releaseMovieSeats(
           pending.items.seatIds,
@@ -829,15 +815,13 @@ export const confirmPayment = async (orderId, paymentId) => {
           data: { status: "REFUNDED" },
         });
       } catch (refundErr) {
-        // don't hide the real reason; this payment needs a manual refund
         console.error("REFUND FAILED, refund manually:", paymentId, refundErr);
       }
       throw conflict(`${err.message}. Your payment will be refunded.`);
     }
-    throw err; // real bug (DB down etc.): don't refund blindly
+    throw err; 
   }
 
-  // the other request (browser or webhook) booked it first
   if (!result) {
     const again = await prisma.paymentOrder.findUnique({ where: { orderId } });
     return { message: "Booking confirmed", bookingId: again.bookingId };
@@ -869,3 +853,130 @@ export const payForBookingService = async (userId, body = {}) => {
 
   return confirmPayment(razorpay_order_id, razorpay_payment_id);
 };
+
+
+// const isMovieItems = (items) =>
+//   Boolean(items) && !Array.isArray(items) && items.type === "MOVIE";
+
+// // movie orders keep seats in `items`; ticket orders keep a list of categories
+// const bookOrder = (tx, { userId, sessionId, items }) =>
+//   isMovieItems(items)
+//     ? bookMovieSeats(tx, {
+//         userId,
+//         sessionId,
+//         seatIds: items.seatIds,
+//         lockedUntil: items.lockedUntil,
+//       })
+//     : bookTickets(tx, { userId, sessionId, items });
+
+// const releaseSeatsIfMovie = async (items) => {
+//   if (!isMovieItems(items)) return;
+//   await releaseMovieSeats(items.seatIds, items.lockedUntil).catch((e) =>
+//     console.error("seat release failed:", e),
+//   );
+// };
+
+// const emailBooking = (booked) => {
+//   sendBookingEmail(booked).catch((e) =>
+//     console.error("booking email failed:", e),
+//   );
+// };
+
+// export const confirmFreeBooking = async ({ userId, sessionId, items }) => {
+//   let booked;
+//   try {
+//     booked = await prisma.$transaction(async (tx) => {
+//       const result = await bookOrder(tx, { userId, sessionId, items });
+//       if (Number(result.totalAmount) !== 0) {
+//         throw conflict("Ticket price changed. Please try again.");
+//       }
+//       return result;
+//     });
+//   } catch (err) {
+//     if (err instanceof ServiceError) await releaseSeatsIfMovie(items);
+//     throw err;
+//   }
+
+//   emailBooking(booked);
+//   return { free: true, message: "Booking confirmed", bookingId: booked.bookingId };
+// };
+
+// export const confirmPayment = async (orderId, paymentId) => {
+//   const pending = await prisma.paymentOrder.findUnique({ where: { orderId } });
+//   assertFound(pending, "Order not found");
+
+//   if (pending.status === "PAID") {
+//     return { message: "Booking confirmed", bookingId: pending.bookingId };
+//   }
+//   if (pending.status === "REFUNDED") {
+//     throw conflict("This payment was refunded");
+//   }
+
+//   let result;
+//   try {
+//     result = await prisma.$transaction(async (tx) => {
+//       // claim the order; if someone else already did, count is 0
+//       const claimed = await tx.paymentOrder.updateMany({
+//         where: { orderId, status: "CREATED" },
+//         data: { status: "PAID", paymentId },
+//       });
+//       if (claimed.count === 0) return null;
+
+//       const booked = await bookOrder(tx, pending);
+
+//       if (Math.round(Number(booked.totalAmount) * 100) !== pending.amount) {
+//         throw conflict("Ticket price changed. Please try again.");
+//       }
+
+//       await tx.paymentOrder.update({
+//         where: { orderId },
+//         data: { bookingId: booked.bookingId },
+//       });
+//       return booked;
+//     });
+//   } catch (err) {
+//     console.error("confirmPayment inner error:", err);
+//     if (!(err instanceof ServiceError)) throw err;
+
+//     await releaseSeatsIfMovie(pending.items);
+//     try {
+//       await razorpay.payments.refund(paymentId, { amount: pending.amount });
+//       await prisma.paymentOrder.update({
+//         where: { orderId },
+//         data: { status: "REFUNDED" },
+//       });
+//     } catch (refundErr) {
+//       console.error("REFUND FAILED, refund manually:", paymentId, refundErr);
+//     }
+//     throw conflict(`${err.message}. Your payment will be refunded.`);
+//   }
+
+//   if (!result) {
+//     const again = await prisma.paymentOrder.findUnique({ where: { orderId } });
+//     return { message: "Booking confirmed", bookingId: again.bookingId };
+//   }
+
+//   emailBooking(result);
+//   return { message: "Booking confirmed", bookingId: result.bookingId };
+// };
+
+// export const payForBookingService = async (userId, body = {}) => {
+//   const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
+
+//   const ok = verifySignature({
+//     orderId: razorpay_order_id,
+//     paymentId: razorpay_payment_id,
+//     signature: razorpay_signature,
+//   });
+//   if (!ok) throw bad("Payment verification failed");
+
+//   const pending = await prisma.paymentOrder.findUnique({
+//     where: { orderId: razorpay_order_id },
+//   });
+//   assertFound(pending, "Order not found");
+//   if (pending.userId !== userId) {
+//     throw new ServiceError("Invalid order", StatusCodes.FORBIDDEN);
+//   }
+
+//   return confirmPayment(razorpay_order_id, razorpay_payment_id);
+// };

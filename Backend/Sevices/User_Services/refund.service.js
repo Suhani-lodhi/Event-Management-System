@@ -1,16 +1,16 @@
 import prisma from "../../index.js";
 import { razorpay } from "../../utils/razorpay.js";
 
-// Cancellation.status in the database: PENDING | REFUND | FAILED
-// What we show to the user:            PENDING | PROCESSED | FAILED
+
+
 export const publicRefundStatus = (dbStatus, refundRef) =>
   dbStatus === "REFUND"
     ? refundRef
       ? "PROCESSED"
-      : "NOT_APPLICABLE" // marked done, but no money was due
+      : "NOT_APPLICABLE" 
     : dbStatus;
 
-// Used when a booking has no online payment (for example, bookings made before Razorpay)
+
 export const NO_PAYMENT_MSG = "No online payment found. Refund manually.";
 export const NO_REFUND_DUE_MSG = "No refund due (refund amount is below Rs 1).";
 
@@ -18,8 +18,8 @@ const toPaise = (decimal) => Math.round(Number(decimal) * 100);
 const errText = (e) =>
   String(e?.error?.description || e?.message || e).slice(0, 500);
 
-// Looks for a refund we already created for this cancellation.
-// This protects against refunding twice if a request timed out after Razorpay accepted it.
+
+
 const findExistingRefund = async (paymentId, cancellationId) => {
   const list = await razorpay.payments.fetchMultipleRefund(paymentId, {
     count: 100,
@@ -31,15 +31,15 @@ const findExistingRefund = async (paymentId, cancellationId) => {
   );
 };
 
-// Sends the refund request to Razorpay and saves the refund id (rfnd_...) on the Cancellation row.
-// It never throws, so a Razorpay problem cannot break the cancellation that already happened.
+
+
 export const initiateRefund = async (cancellationId) => {
   const c = await prisma.cancellation.findUnique({
     where: { id: cancellationId },
   });
   if (!c) return { refundRef: null, status: "FAILED" };
 
-  // already created or finished: nothing to do (the webhook finishes pending ones)
+  
   if (c.refundRef) {
     return {
       refundRef: c.refundRef,
@@ -47,7 +47,7 @@ export const initiateRefund = async (cancellationId) => {
     };
   }
 
-  // nothing to send (for example the event's refund percentage is 0)
+  
   if (toPaise(c.refundAmount) < 100) {
     await prisma.cancellation.update({
       where: { id: cancellationId },
@@ -77,13 +77,13 @@ export const initiateRefund = async (cancellationId) => {
     const rp =
       (await findExistingRefund(payment.paymentId, cancellationId)) ||
       (await razorpay.payments.refund(payment.paymentId, {
-        amount: toPaise(c.refundAmount), // paise
+        amount: toPaise(c.refundAmount), 
         speed: "normal",
         receipt: cancellationId,
         notes: { cancellationId, bookingId: c.bookingId },
       }));
 
-    // Razorpay says "processed" when the refund is done and "pending" while it is in progress
+    
     const processed = rp.status === "processed";
 
     await prisma.cancellation.update({
@@ -110,7 +110,7 @@ export const initiateRefund = async (cancellationId) => {
   }
 };
 
-// Called by the Razorpay webhook for refund.processed and refund.failed
+
 export const handleRefundWebhook = async (eventName, refund) => {
   if (!refund?.id) return;
 
@@ -147,8 +147,8 @@ export const handleRefundWebhook = async (eventName, refund) => {
   }
 };
 
-// Retries refunds where the Razorpay call itself failed (no refund id was ever created).
-// Call this from your cron job or an admin-only route.
+
+
 export const retryPendingRefunds = async () => {
   const rows = await prisma.cancellation.findMany({
     where: {

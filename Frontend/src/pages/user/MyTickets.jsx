@@ -22,7 +22,6 @@ export default function MyTickets() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  // ---------- state (every hook sits above the early returns) ----------
   const [tickets, setTickets] = useState([]);
   const [booking, setBooking] = useState(null);
   const [event, setEvent] = useState(null);
@@ -63,11 +62,9 @@ export default function MyTickets() {
     getTickets();
   }, [id]);
 
-  // ---------- early returns ----------
   if (loading) return <p>Loading Tickets...</p>;
   if (!booking || !session) return <p>Could not load this booking.</p>;
 
-  // ---------- handlers ----------
   const handleChange = (categoryId, value) => {
     setCancelQty((prev) => ({ ...prev, [categoryId]: value ?? 0 }));
   };
@@ -87,7 +84,6 @@ export default function MyTickets() {
     try {
       const data = await cancelBooking(booking.id, ticketsToCancel);
       toast.success("Tickets cancelled successfully");
-      // show the refund id; the user is sent to My Bookings when they close the dialog
       setRefundInfo({
         refundRef: data.refundRef,
         refundStatus: data.refundStatus,
@@ -172,7 +168,7 @@ export default function MyTickets() {
   const address1 = venue ? [venue.addressLine1, venue.city].filter(Boolean).join(", ") : "";
   const address2 = venue ? [venue.state, venue.country, venue.pincode].filter(Boolean).join(", ") : "";
 
-  let seats = event.category==='MOVIE'? tickets[0].seatName: "";
+  let seats = event.category==='MOVIE'? tickets[0]?.seatName: "";
   for(let i =1; i<tickets.length; i++){
     seats = seats + ", "+ tickets[i].seatName;
   }

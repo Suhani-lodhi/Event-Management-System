@@ -16,7 +16,7 @@ const REQUIRED_VENUE_FIELDS = [
   "pincode",
 ];
 
-// validate data
+
 export const validateCreateVenue = (body) => {
   if (REQUIRED_VENUE_FIELDS.some((field) => !body[field])) {
     throw bad("Some of the values are missing");
@@ -47,17 +47,17 @@ export const validateCreateVenue = (body) => {
   }
 };
 
-// calculations
+
 export const buildVenueData = (body, userId) => {
   const { venueName, addressLine1, city, state, country, pincode, subVenues } =
     body;
 
   return {
-    venueName,
-    addressLine1,
-    city,
-    state,
-    country,
+    venueName: venueName.trim(),
+    addressLine1: addressLine1.trim(),
+    city: city.trim(),
+    state: state.trim(),
+    country: country.trim(),
     pincode: Number(pincode),
     subVenueCount: subVenues.length,
     userId,
@@ -65,7 +65,7 @@ export const buildVenueData = (body, userId) => {
       create: subVenues.map((sv) => {
         const categories = (sv.categories ?? []).map(buildCategoryData);
         return {
-          subVenueName: sv.subVenueName || null,
+          subVenueName: sv.subVenueName.trim() || null,
           categoryCount: categories.length,
           capacity: categories.length
             ? categories.reduce((total, c) => total + c.seatCount, 0)
@@ -77,7 +77,7 @@ export const buildVenueData = (body, userId) => {
   };
 };
 
-// update function
+
 export const buildVenueUpdateData = ({
   venueName,
   addressLine1,
@@ -86,15 +86,15 @@ export const buildVenueUpdateData = ({
   country,
   pincode,
 }) => ({
-  venueName,
-  addressLine1,
-  city,
-  state,
-  country,
+  venueName: venueName.trim(),
+  addressLine1: addressLine1.trim(),
+  city: city.trim(),
+  state: state.trim(),
+  country: country.trim(),
   pincode: pincode ? Number(pincode) : undefined,
 });
 
-// delete
+
 export const assertNoSessions = (sessionCount) => {
   if (sessionCount > 0) {
     throw new ServiceError(
@@ -104,7 +104,7 @@ export const assertNoSessions = (sessionCount) => {
   }
 };
 
-// subvenue validation
+
 export const validateCreateSubVenue = ({
   subVenueName,
   categoryCount,
@@ -122,7 +122,7 @@ export const buildSubVenueData = (
   { subVenueName, categoryCount, capacity },
   venueId,
 ) => ({
-  subVenueName,
+  subVenueName: subVenueName.trim(),
   categoryCount: Number(categoryCount),
   capacity: Number(capacity),
   venueId,
@@ -133,7 +133,7 @@ export const buildSubVenueUpdateData = ({
   categoryCount,
   capacity,
 }) => ({
-  subVenueName,
+  subVenueName: subVenueName.trim(),
   categoryCount:
     categoryCount !== undefined ? Number(categoryCount) : undefined,
   capacity: capacity !== undefined ? Number(capacity) : undefined,

@@ -34,7 +34,7 @@ export const getSessionByIdService = async (sessionId) => {
           genre: true,
           status: true,
           organizer: { select: { displayName: true, companyName: true } },
-          // the event's other dates
+          
           sessions: {
             where: { id: { not: sessionId } },
             orderBy: { startDateTime: "asc" },
@@ -61,7 +61,7 @@ export const getSessionByIdService = async (sessionId) => {
   return session;
 };
 
-// All upcoming sessions, one per card, for the participant listing page
+
 export const getSessionsService = () =>
   prisma.session.findMany({
     where: {

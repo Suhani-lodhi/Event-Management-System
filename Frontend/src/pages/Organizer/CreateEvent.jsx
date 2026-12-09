@@ -4,17 +4,17 @@ import '../Organizer/styles/CreateEvents.css'
 import Step2Session from "../../Components/Organizer/Step2Sessions";
 import EditSessions from "../../Components/Organizer/EditSessions";
 import Step3Pricing from "../../Components/Organizer/Step3Categories";
-import { useNavigate, useParams } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-export default function CreateEvents({addSession, createEvent}) {
-
+export default function CreateEvents({createEvent}) {
+  const navigate = useNavigate();
     const {id} = useParams();
     const isEditMode = Boolean(id);
-    const navigate = useNavigate();
-    // "Edit event" shows the saved sessions; the add sessions page and creating an event keep the old form
-    const editExisting = isEditMode && !addSession;
+    const {state} = useLocation();
+    const addSession = state?.addSession;
+        const editExisting = isEditMode ;
     const [step, setStep] = useState(addSession && !createEvent ? 2 : 1);
     const [eventId, setEventId] = useState(null)
 
@@ -85,13 +85,6 @@ export default function CreateEvents({addSession, createEvent}) {
       <div hidden={step !== 3}>
         <Step3Pricing eventId={eventId} step={step} />
       </div>
-
-      {/* <div hidden={step !== 4}>
-        
-      </div> */}
-
-     
-
                 
 
         </>

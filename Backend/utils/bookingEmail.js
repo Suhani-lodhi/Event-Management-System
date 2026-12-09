@@ -6,7 +6,6 @@ import {
   bookingCancellationTemplate,
 } from "./mailTemplate.js";
 
-// loads the booking with everything the email needs
 const loadBookingForEmail = (bookingId) =>
   prisma.booking.findUnique({
     where: { id: bookingId },
@@ -21,7 +20,6 @@ const loadBookingForEmail = (bookingId) =>
     },
   });
 
-// venue details used in both emails
 const buildVenueInfo = (session) => {
   const { venue } = session.subVenue;
   return {

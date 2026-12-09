@@ -79,7 +79,6 @@ export default function SeatCategoriesDialog({ open, subVenue, onClose, onChange
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  // only used for the red helper text under the seat count field
   const seatCountInvalid =
     form.seatCount === "" ||
     !Number.isInteger(Number(form.seatCount)) ||
